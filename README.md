@@ -130,7 +130,7 @@ Proyecto_final_VLSI/
 
 │   ├── Primer_avance_DDVLSI.pdf
 
-│   ├── Reporte_Final_Sintetizador.pdf
+│   ├── Entrega_final_DDVLSI.pdf
 
 │   ├── notas_quartus_13.md
 
@@ -138,13 +138,19 @@ Proyecto_final_VLSI/
 
 │   │   └── Pin_Planner_CycloneII_Sintetizador.xlsx
 
-│   └── presentacion/
+│   ├── presentacion/
+
+│   ├── primer-avance/
+
+│   └── entrega-final/
 
 ├── diagramas/
 
 │   ├── fsm_primer_avance.png
 
 │   ├── fsm_final.png
+
+│   ├── fsm_adsr.png
 
 │   ├── bloques_monofonico.jpg
 

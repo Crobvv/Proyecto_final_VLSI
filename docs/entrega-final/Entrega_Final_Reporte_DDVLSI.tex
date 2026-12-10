@@ -1,0 +1,1208 @@
+\documentclass[12pt, a4paper]{article} 
+
+% --- PAQUETES DE CONFIGURACIÓN BÁSICA --- 
+\usepackage[utf8]{inputenc} 
+\usepackage[spanish, es-tabla]{babel} % Idioma español y etiquetas 
+\usepackage[margin=2.5cm]{geometry} % Márgenes de página 
+\usepackage{graphicx} % Inclusión de imágenes/logos 
+\usepackage{amsmath, amssymb} % Símbolos matemáticos 
+\usepackage{array, booktabs} % Tablas de alta calidad  
+\usepackage{xcolor} % Manejo de colores 
+\usepackage{listings} % Formato para código fuente (C/Flex)
+\usepackage{microtype} % Mejora tipográfica 
+\usepackage{hyperref} % Hipervínculos e índice interactivo 
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{fancyhdr} %--- PAQUETES PARA ENCABEZADOS Y PIES DE PÁGINA 
+
+\usepackage{xurl}
+\hypersetup{
+    breaklinks=true
+}
+
+\usepackage{tikz}
+\usetikzlibrary{automata, positioning, arrows.meta}
+\usepackage[american]{circuitikz}
+
+% --- CONFIGURACIÓN DE ENCABEZADOS Y PIE DE PÁGINA --- 
+\pagestyle{fancy}
+\fancyhf{} % Limpia encabezados y pies predeterminados
+\setlength{\headheight}{15pt} 
+\fancyhead[L]{Diseño Digital VLSI - Entrega final} % Extremo izquierdo del encabezado
+\fancyhead[R]{Semestre 2027-1} % Extremo derecho del encabezado
+\fancyfoot[C]{\thepage} % Número de página en el centro del pie
+
+% --- CONFIGURACIÓN DE HIPERVÍNCULOS Y COLORES --- 
+\hypersetup{
+    colorlinks=true, 
+    linkcolor=black!80!black, 
+    urlcolor=black!80!black, 
+    pdftitle={Entrega_Final_Reporte_DDVLSI}, 
+    pdfauthor={Carlos Roberto Vázquez Villegas} 
+} 
+
+% --- CONFIGURACIÓN PARA MOSTRAR CÓDIGO FUENTE (C/Flex) ---
+\definecolor{codegreen}{rgb}{0,0.6,0} \definecolor{codegray}{rgb}{0.5,0.5,0.5} \definecolor{codepurple}{rgb}{0.58,0,0.82} \definecolor{backcolour}{rgb}{0.96,0.96,0.96} 
+
+\lstdefinestyle{estiloCodigo}{ backgroundcolor=\color{backcolour}, commentstyle=\color{codegreen}, keywordstyle=\color{magenta}, numberstyle=\tiny\color{codegray}, stringstyle=\color{codepurple}, basicstyle=\ttfamily\small, 
+breakatwhitespace=false, 
+breaklines=true, 
+captionpos=b, 
+keepspaces=true, 
+numbers=left, 
+numbersep=5pt, 
+showspaces=false, 
+showstringspaces=false, 
+showtabs=false, 
+tabsize=2 
+} 
+
+\lstset{style=estiloCodigo} 
+
+\providecommand{\pico}[1]{\ensuremath{\langle\text{#1}\rangle}}
+
+\begin{document}
+\pagenumbering{roman} % Numeración romana para el índice
+\tableofcontents
+\newpage
+
+\pagenumbering{arabic}
+
+\section{Introducción y Objetivo del Proyecto}
+\subsection{Objetivo}
+
+Diseñar e implementar un sintetizador musical digital sobre una FPGA, capaz de interpretar, grabar y reproducir secuencias musicales mediante una arquitectura modular basada en técnicas de síntesis digital, control de envolvente, temporización y generación de audio.
+
+\subsection{Introducción}
+
+Un sintetizador digital es un sistema electrónico capaz de generar y modificar señales de audio mediante técnicas de procesamiento digital. Al implementarlo sobre una FPGA mediante el lenguaje VHDL, es posible integrar en paralelo distintos bloques digitales encargados de la generación de notas musicales en tiempo real, la modificación de sus características sonoras, la interacción con el usuario, el almacenamiento de secuencias y su reproducción automática. \\
+
+En este proyecto, el sistema trabaja de forma síncrona con una frecuencia de reloj de 50 MHz. Su arquitectura integra un generador de Síntesis Digital Directa (DDS) para producir los tonos musicales, una envolvente ADSR para controlar la amplitud de cada nota y un secuenciador basado en memoria interna (Block RAM), con capacidad para almacenar hasta 64 eventos. Además, incorpora un metrónomo independiente, un mezclador digital con control maestro de volumen y una etapa de conversión digital-analógica mediante modulación por ancho de pulso (PWM) de 8 bits. La señal obtenida se acondiciona externamente mediante un filtro pasa-bajas RC y una etapa de amplificación conectada a una bocina de 8~$\Omega$. \\
+
+Durante el primer avance se establecieron los planteamientos iniciales de la arquitectura general del sistema, el diseño de la máquina de estados principal y la división modular de los bloques encargados del control y la síntesis de audio. En esa etapa se contemplaba utilizar una FPGA Cyclone IV. Sin embargo, durante el desarrollo se realizó una transición hacia la tarjeta definitiva, una FPGA Altera Cyclone II (\texttt{EP2C5T144C8}), utilizando Quartus II 13.0sp1. Debido a cuestiones de tiempo, se decidió omitir la entrega del segundo avance para concentrarse en las pruebas, la depuración del hardware y la integración de los módulos. \\
+
+Por lo tanto, el presente documento corresponde a la entrega final del proyecto. En él se describe la arquitectura implementada, el funcionamiento de las máquinas de estados, los métodos utilizados para la generación de audio, las simulaciones realizadas y los resultados obtenidos durante las pruebas en hardware.
+
+\newpage
+
+\section{Especificaciones del Sistema y Alcance}
+
+Las especificaciones originales del proyecto y los planteamientos iniciales del primer avance fueron ajustados durante la etapa de desarrollo, debido a que el proyecto se realizó de manera individual, aunque originalmente se tenía contemplada su elaboración en un equipo de hasta tres integrantes. Por este motivo, y con la autorización del profesor, se acordaron modificaciones al alcance del proyecto. Entre los ajustes autorizados se incluyó la reducción del teclado musical a una sola octava cromática y el uso de una única forma de onda fija en lugar de un selector múltiple. \\
+
+Asimismo, por iniciativa propia y a sugerencia del profesor, se propuso descartar la incorporación de displays en la interfaz de usuario y utilizar únicamente indicadores LED para mostrar los estados y parámetros correspondientes. Finalmente, aunque se concedió la opción de omitir el control maestro de volumen, se decidió implementarlo en su totalidad para conservar su independencia respecto a la envolvente ADSR.
+
+\subsection{Especificaciones Base del Sistema}
+
+A partir de los requerimientos originales del proyecto y de las adecuaciones realizadas durante su desarrollo, las especificaciones finales implementadas en hardware se resumen en los siguientes 11 puntos:
+
+\begin{enumerate}
+    \item \textbf{Plataforma de desarrollo y arquitectura} 
+    
+    La arquitectura digital del sintetizador está descrita en lenguaje VHDL mediante una estructura modular y síncrona a 50 MHz. El diseño fue sintetizado e implementado en una tarjeta mínima basada en una \textbf{FPGA Altera Cyclone II} (\texttt{EP2C5T144C8}), utilizando el entorno Quartus II 13.0sp1.
+
+    \item \textbf{Interfaz musical}
+    
+    Se implementa la lectura e interpretación de una octava cromática completa, correspondiente a 12 notas musicales desde \texttt{Do4} hasta \texttt{Si4}. El sistema cuenta con 24 entradas físicas directas para los botones de interpretación y control, cuya lectura se acondiciona mediante un módulo antirrebote síncrono (\texttt{debouncer}), prescindiendo de los teclados matriciales contemplados inicialmente.
+
+    \item \textbf{Generación de notas mediante DDS} 
+    
+    La síntesis de frecuencias musicales se realiza mediante un bloque de Síntesis Digital Directa (\texttt{dds\_generator}), basado en un acumulador de fase de 32 bits y un decodificador de palabras de sintonía (FTW). El bloque opera con la referencia de reloj de 50 MHz y permite cambiar de nota durante la ejecución del sistema sin necesidad de reprogramar la FPGA.
+
+    \item \textbf{Forma de onda}
+    
+    Con la autorización del profesor, se sustituyó la implementación de dos formas de onda conmutables por una única forma de onda senoidal. Esta se genera mediante una tabla ROM interna precalculada de 256 muestras, con una resolución de 8 bits.
+    \newpage
+
+    \item \textbf{Envolvente ADSR} 
+    
+    Cada nota es modulada dinámicamente en amplitud mediante el bloque \texttt{adsr\_envelope}. Este permite seleccionar cíclicamente cuatro configuraciones para \textit{Attack}, cuatro para \textit{Decay}, cuatro niveles de amplitud para \textit{Sustain} y cuatro configuraciones para \textit{Release}. La modificación de estos parámetros está habilitada únicamente cuando el sistema se encuentra en el modo de Configuración.
+
+    \item \textbf{Control de volumen}
+    
+    Aunque se autorizó omitir esta característica, se decidió integrar el módulo de \texttt{volume\_control} de manera independiente a la envolvente ADSR. Este ofrece cuatro niveles de volumen maestro (25\%, 50\%, 75\% y 100\%), además de una condición de silencio (\textit{Mute}).
+
+    \item \textbf{Modos de operación}
+    
+    La gestión centralizada del sistema se realiza mediante una Máquina de Estados Finitos tipo Moore (\texttt{fsm\_main}), encargada de administrar los cuatro modos de operación: 
+    \begin{itemize}
+        \item Interpretación, para la ejecución de notas en tiempo real.
+        \item Grabación, para almacenar eventos musicales en memoria.
+        \item Reproducción, para recuperar y ejecutar automáticamente una secuencia almacenada.
+        \item Configuración, para modificar los parámetros del sintetizador.
+    \end{itemize}
+
+    \item \textbf{Secuenciador musical}
+    
+    El bloque \texttt{bram\_sequencer} permite almacenar hasta 64 eventos musicales en memoria interna tipo Block RAM. Cada registro ocupa 28 bits, distribuidos en 12 bits para representar la nota o un silencio y 16 bits para almacenar su duración en intervalos de 10 ms [14][26]. El sistema permite controlar la grabación y reproducción de las secuencias mediante un botón dedicado, incluyendo las funciones de inicio, pausa y reanudación, así como la detención de la reproducción. Cuando la memoria alcanza su capacidad máxima, la señal \texttt{full} indica esta condición a la FSM, que realiza la transición correspondiente al modo de Interpretación.
+
+    \item \textbf{Metrónomo}
+    
+    El módulo \texttt{metronome} funciona como un generador rítmico independiente, con activación manual mediante un push button (ON/OFF). Ofrece cuatro valores de tempo seleccionables: 60, 90, 120 y 160 BPM, y genera un tono audible de 1 kHz, distinguible de las notas musicales. Su funcionamiento está habilitado por la FSM únicamente en los modos de Interpretación, Grabación y Configuración.
+
+    \item \textbf{Interfaz de usuario}
+    
+    La retroalimentación visual se realiza mediante indicadores LED dedicados. Se utiliza un LED RGB (\texttt{led\_rgb}) para identificar el estado activo de la FSM; indicadores binarios de dos bits para mostrar los niveles seleccionados de \textit{Attack}, \textit{Decay}, \textit{Sustain} y \textit{Release}; un LED para indicar la actividad de las notas (\texttt{note\_led}) y otro para señalar los pulsos del metrónomo (\texttt{metro\_led}).
+
+    \item \textbf{Salida de audio}
+    
+    La señal digital mezclada, de 8 bits de resolución, se convierte en una señal modulada por ancho de pulso (PWM) de aproximadamente 195 kHz mediante el módulo \texttt{pwm\_dac}. La salida se obtiene a través de un pin de la FPGA y posteriormente se acondiciona mediante una etapa externa de filtrado pasa-bajas RC, seguida de un amplificador de audio PAM8403 y una bocina de 8~$\Omega$.
+\end{enumerate}
+
+\subsection{Característica de nivel: Polifonía de Tres Voces}
+
+Como extensión funcional sobre la arquitectura base, el proyecto incorpora la \textbf{polifonía de tres voces}. Para permitir la ejecución simultánea de hasta tres notas independientes en un mismo acorde, el sistema integra un bloque asignador de voces (\texttt{voice\_allocator}), encargado de distribuir las teclas activas del vector de entrada hacia tres canales paralelos, cada uno compuesto por su propio generador \texttt{dds\_generator} y su respectiva etapa \texttt{adsr\_envelope}. \\
+
+Las señales de audio resultantes de las tres voces convergen junto con la señal del metrónomo en el módulo \texttt{audio\_mixer}, el cual realiza la suma aritmética tomando como referencia el punto medio digital (128) y aplica un esquema de saturación para evitar desbordamientos antes de enviar la señal al control maestro de volumen y posteriormente al modulador PWM. La señal del metrónomo se mantiene independiente y no ocupa ninguno de los tres canales de voz. \\
+
+Por cuestiones de tiempo durante la integración final, se decidió concentrar los esfuerzos en el correcto funcionamiento de la polifonía y omitir el efecto de vibrato (LFO), contemplado originalmente en el primer avance.
+
+\section{Arquitectura General del Sistema}
+
+El desarrollo del sintetizador se realizó bajo una diseño modular, dividiendo el sistema en entidades independientes descritas en lenguaje VHDL y operando de forma síncrona mediante un reloj maestro de 50 MHz (\texttt{clk}) y un reinicio general activo en bajo (\texttt{rst}). Esta organización permitió diseñar, compilar y verificar por separado cada una de las etapas del sistema, desde el acondicionamiento de las entradas y el control de los modos de operación, hasta el secuenciamiento, la síntesis de audio, la envolvente, la mezcla y la conversión de salida. Posteriormente, los módulos se interconectaron mediante un diagrama de bloques principal (\texttt{.bdf}) en Quartus II 13.0sp1. \\
+
+De acuerdo con la estrategia de desarrollo del proyecto, primero se implementó una \textbf{arquitectura base monofónica}, que posteriormente se amplió para incorporar la \textbf{polifonía de tres voces}. Ambas versiones comparten prácticamente los mismos bloques de entrada, control, secuenciamiento, metrónomo, volumen y salida PWM. Sin embargo, debido a que la arquitectura polifónica corresponde a la implementación definitiva del proyecto, a partir de esta sección la explicación técnica y el detalle de los módulos se centrarán principalmente en dicha versión.
+
+\subsection{Arquitectura Base Monofónica}
+
+En la versión monofónica, el flujo de datos comienza en el bloque \texttt{debouncer}, encargado de filtrar las 24 entradas físicas (\texttt{btn\_raw[23..0]}) y generar dos tipos de señales de salida: pulsos individuales (\texttt{btn\_pulse}) y niveles sostenidos (\texttt{btn\_level}). Por su parte, la máquina de estados principal (\texttt{fsm\_main}) administra los cuatro modos de operación y controla un multiplexor de 12 bits (\texttt{BUSMUX}) mediante la señal \texttt{sel}. Cuando \texttt{sel = '1'}, se seleccionan directamente las teclas presionadas durante la interpretación en vivo (\texttt{btn\_level[11..0]}); cuando \texttt{sel = '0'}, se utiliza la información proveniente del secuenciador (\texttt{note\_out[11..0]}) para reproducir la secuencia almacenada.
+
+El vector de nota seleccionado alimenta a un único generador \texttt{dds\_generator} y a una etapa de modulación de amplitud \texttt{adsr\_envelope}. La señal de audio resultante se combina con la salida del metrónomo (\texttt{metronome}) mediante el módulo \texttt{audio\_mixer}. Posteriormente, la mezcla pasa por el control maestro de volumen (\texttt{volume\_control}) y finalmente se convierte en una señal PWM mediante el bloque \texttt{pwm\_dac}.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=1\linewidth]{bloques_monofonico.jpg}
+    \caption{Diagrama de bloques de la arquitectura base monofónica.}
+    \label{fig:placeholder}
+\end{figure}
+
+
+\subsection{Arquitectura Final Polifónica de Tres Voces}
+
+La arquitectura polifónica conserva las etapas de entrada (\texttt{debouncer}), control (\texttt{fsm\_main}), secuenciamiento (\texttt{bram\_sequencer}) y selección de notas (\texttt{BUSMUX}), así como la cadena de salida formada por los módulos \texttt{metronome}, \texttt{volume\_control} y \texttt{pwm\_dac}. La diferencia principal respecto a la versión monofónica es la incorporación del módulo \texttt{voice\_allocator} a la salida del multiplexor. Este bloque se encarga de distribuir hasta tres notas activas simultáneamente, recibidas mediante el vector de entrada \texttt{note\_vec[11..0]}, hacia tres canales independientes identificados como \texttt{note\_v1}, \texttt{note\_v2} y \texttt{note\_v3}. \\
+
+Cada canal cuenta con su propio generador \texttt{dds\_generator} y su respectiva etapa \texttt{adsr\_envelope}, de manera que las tres voces pueden sintetizar y modificar su amplitud de forma paralela. Las tres instancias de la envolvente comparten las mismas señales de configuración (\texttt{en\_config} y \texttt{btn\_a/d/s/r}), lo que permite mantener los mismos parámetros ADSR en todas las voces. Por otra parte, sus respectivas salidas \texttt{note\_led} se combinan mediante una compuerta lógica OR de tres entradas para controlar un único indicador físico de actividad de notas. \\
+
+Finalmente, el módulo \texttt{audio\_mixer} recibe simultáneamente las tres señales de audio moduladas (\texttt{adsr\_audio\_1}, \texttt{adsr\_audio\_2} y \texttt{adsr\_audio\_3}), junto con la señal independiente del metrónomo (\texttt{metro\_audio}). De esta manera, se obtiene una mezcla de las tres voces musicales y el generador rítmico, que posteriormente se envía al control maestro de volumen y a la etapa de salida PWM.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=1\linewidth]{bloques_polifonico.jpg}
+    \caption{Diagrama de bloques de la arquitectura polifónica de tres voces.}
+    \label{fig:placeholder}
+\end{figure}
+
+\newpage
+
+\textbf{Nota:} La explicación detallada de cada módulo que compone el diagrama de bloques se presenta más adelante en el documento.
+
+\section{Máquinas de Estados Utilizada (FSM)}
+
+\subsection{Propósito y Justificación de la FSM tipo Moore}
+
+La unidad central de control (\texttt{fsm\_main}) se implementa mediante una Máquina de Estados Finitos (FSM) tipo Moore. En esta arquitectura, las salidas de control dependen exclusivamente del estado actual almacenado en el registro (\texttt{current\_state}) y no de las variaciones inmediatas de las señales de entrada. De esta manera, las salidas permanecen estables mientras el sistema se encuentra en un mismo estado y únicamente se actualizan cuando ocurre una transición válida en el flanco ascendente del reloj principal de 50 MHz (\texttt{clk}). \\
+
+La FSM cuenta con un reinicio asíncrono activo en bajo (\texttt{rst = '0'}), que permite establecer el estado inicial del sistema. Por otra parte, el acondicionamiento de las señales provenientes de los pulsadores se realiza mediante el módulo \texttt{debouncer}, encargado de la sincronización y eliminación de rebotes. En conjunto, ambos bloques permiten que las transiciones de estado se realicen de manera controlada, evitando que las fluctuaciones de las entradas afecten directamente el funcionamiento de los módulos de síntesis, memoria y envolvente.
+
+\subsection{Definición de Estados y Salidas de Control}
+
+El sistema administra cuatro estados, identificados como \texttt{ST\_INTERPRET}, \texttt{ST\_RECORD}, \texttt{ST\_PLAYBACK} y \texttt{ST\_CONFIG}, correspondientes a $S_0$, $S_1$, $S_2$ y $S_3$, respectivamente. Las principales salidas generadas por \texttt{fsm\_main} para controlar el resto del sistema son:
+
+\begin{itemize}
+    \item \textbf{\texttt{rec\_en} (1 bit):} Habilita la captura y escritura de eventos musicales en el secuenciador (\texttt{bram\_sequencer}).
+
+    \item \textbf{\texttt{play\_en} (1 bit):} Habilita la lectura y reproducción de la secuencia almacenada en memoria.
+
+    \item \textbf{\texttt{cfg\_en} (1 bit):} Activa el permiso de configuración (\texttt{en\_config}) en los módulos de envolvente ADSR.
+
+    \item \textbf{\texttt{sel} (1 bit):} Controla el multiplexor principal (\texttt{BUSMUX}) para seleccionar la fuente de notas. Cuando vale '1', se selecciona el teclado en vivo (\texttt{btn\_level}); cuando vale '0', se utiliza la salida del secuenciador (\texttt{note\_out}).
+
+    \item \textbf{\texttt{en\_metro} (1 bit):} Controla la habilitación global del metrónomo. Cuando vale '1', permite su funcionamiento; cuando vale '0', lo bloquea, como ocurre durante el modo de Reproducción.
+
+    \item \textbf{\texttt{led\_rgb} (3 bits):} Controla el LED RGB encargado de indicar visualmente el estado activo de la máquina de estados. La señal utiliza lógica negativa, por lo que sus valores corresponden a la inversión de la señal interna \texttt{rgb\_i}.
+\end{itemize}
+
+El comportamiento de cada estado y sus salidas asociadas se resume a continuación:
+
+\begin{itemize}
+    \item \textbf{$S_0$ -- Modo Interpretación (\texttt{ST\_INTERPRET}):}
+    \texttt{rec\_en = 0}, \texttt{play\_en = 0}, \texttt{cfg\_en = 0}, \texttt{sel = 1} y \texttt{en\_metro = 1}, \texttt{led\_rgb = "110"}. 
+    
+    Permite la ejecución libre de notas mediante el teclado físico.
+
+    \item \textbf{$S_1$ -- Modo Grabación (\texttt{ST\_RECORD}):}
+    \texttt{rec\_en = 1}, \texttt{play\_en = 0}, \texttt{cfg\_en = 0}, \texttt{sel = 1} y \texttt{en\_metro = 1}, \texttt{led\_rgb = "011"}. 
+    
+    Permite tocar notas en vivo mientras el secuenciador registra las notas, los silencios y sus respectivas duraciones.
+
+    \item \textbf{$S_2$ -- Modo Reproducción (\texttt{ST\_PLAYBACK}):}
+    \texttt{rec\_en = 0}, \texttt{play\_en = 1}, \texttt{cfg\_en = 0}, \texttt{sel = 0} y \texttt{en\_metro = 0}, \texttt{led\_rgb = "101"}. 
+    
+    Deshabilita la selección de notas del teclado en la ruta de síntesis y bloquea el metrónomo mientras el secuenciador reproduce la información almacenada.
+
+    \item \textbf{$S_3$ -- Modo Configuración (\texttt{ST\_CONFIG}):}
+    \texttt{rec\_en = 0}, \texttt{play\_en = 0}, \texttt{cfg\_en = 1}, \texttt{sel = 1} y \texttt{en\_metro = 1}, \texttt{led\_rgb = "001"}. 
+    
+    Permite continuar tocando notas en vivo mientras se modifican los parámetros de la envolvente ADSR.
+\end{itemize}
+
+\subsection{Lógica de Operación y Control de Transiciones}
+
+A diferencia del planteamiento inicial, en la implementación final se desacopló el botón \texttt{btn\_play\_stop} y la señal de fin de secuencia de las transiciones de la FSM principal. Esta modificación permite separar el cambio de modos de operación del control específico de la grabación y reproducción. \\
+
+La lógica de transición se organiza de modo que cada pulso filtrado de \texttt{btn\_mode} provoca el avance al siguiente estado, siguiendo la secuencia:
+    \[
+        S_0 \rightarrow S_1 \rightarrow S_2 \rightarrow S_3 \rightarrow S_0
+    \]
+
+Por otro lado, el botón \texttt{btn\_play\_stop} ya no provoca transiciones en \texttt{fsm\_main}, sino que se ejecuta directamente dentro de \texttt{bram\_sequencer}, dependiendo del modo habilitado. Cuando \texttt{rec\_en = '1'}, permite controlar el inicio y cierre de la grabación; cuando \texttt{play\_en = '1'}, permite iniciar o detener la reproducción. Al finalizar una secuencia (\texttt{end\_seq\_i = '1'}), el secuenciador detiene la reproducción y permanece en espera dentro del estado $S_2$, hasta recibir una nueva orden de reproducción o un cambio manual de modo mediante \texttt{btn\_mode}. \\
+
+Asimismo, cuando el sistema se encuentra en $S_1$ (\texttt{ST\_RECORD}) y la memoria alcanza su capacidad máxima de 64 eventos, la FSM detecta el flanco ascendente de la señal \texttt{full}, mediante la comparación entre su valor actual y el valor almacenado previamente (\texttt{full = '1'} y \texttt{full\_prev = '0'}). Como resultado, regresa automáticamente a $S_0$ (\texttt{ST\_INTERPRET}), deshabilitando la grabación.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        ->, >=Stealth, node distance=5cm, auto, semithick,
+        every state/.style={minimum size=2.6cm, align=center}
+    ]
+
+        % Estados con salidas de Moore dentro del nodo
+        \node[state, initial] (S0) {$S_0$ \\ \tiny \textsf{rec=0, play=0, cfg=0} \\ \tiny \textsf{sel=1, metro=1} \\ \tiny \textsf{led\_rgb=110}};
+        \node[state] (S1) [right=of S0] {$S_1$ \\ \tiny \textsf{rec=1, play=0, cfg=0} \\ \tiny \textsf{sel=1, metro=1} \\ \tiny \textsf{led\_rgb=011}};
+        \node[state] (S2) [below=of S1] {$S_2$ \\ \tiny \textsf{rec=0, play=1, cfg=0} \\ \tiny \textsf{sel=0, metro=0} \\ \tiny \textsf{led\_rgb=101}};
+        \node[state] (S3) [below=of S0] {$S_3$ \\ \tiny \textsf{rec=0, play=0, cfg=1} \\ \tiny \textsf{sel=1, metro=1} \\ \tiny \textsf{led\_rgb=001}};
+
+        % Transiciones entre estados
+        \path
+            (S0) edge[bend left=15] node[above] {\small btn\_mode} (S1)
+            (S1) edge[bend left=15] node[right] {\small btn\_mode} (S2)
+                 edge[bend left=15] node[below] {\small full ($\uparrow$)} (S0)
+            (S2) edge[bend left=15] node[below] {\small btn\_mode} (S3)
+            (S3) edge[bend left=15] node[left] {\small btn\_mode} (S0);
+    \end{tikzpicture}
+    \caption{Diagrama de estados de la FSM principal de control tipo Moore (\texttt{fsm\_main}).}
+    \label{fig:fsm_moore}
+\end{figure}
+
+\subsection{Máquinas de Estados del Módulo de Envolvente (\texttt{adsr\_envelope})}
+
+El módulo \texttt{adsr\_envelope} integra dos niveles de máquinas de estados síncronas. El primero está formado por cuatro FSM independientes, encargadas de seleccionar los niveles de configuración de cada parámetro ADSR. El segundo corresponde a una FSM de cinco estados, responsable de ejecutar dinámicamente la envolvente sobre la señal de audio de cada voz.
+
+\subsubsection{FSM de Configuración de Parámetros (A, D, S y R)}
+
+Para permitir el ajuste independiente de cada etapa de la envolvente sin necesidad de reprogramar la FPGA, el módulo implementa cuatro máquinas de estados cíclicas de cuatro estados cada una. Estas corresponden a los parámetros \textit{Attack} (\texttt{sel\_attack}), \textit{Decay} (\texttt{sel\_decay}), \textit{Sustain} (\texttt{sel\_sustain}) y \textit{Release} (\texttt{sel\_release}). \\
+
+Todas operan bajo el mismo principio de transición tipo Moore. Primero, cada máquina avanza cíclicamente siguiendo la secuencia $0 \rightarrow 1 \rightarrow 2 \rightarrow 3 \rightarrow 0$, únicamente cuando recibe un pulso de su botón correspondiente (\texttt{btn\_a}, \texttt{btn\_d}, \texttt{btn\_s} o \texttt{btn\_r}) y la señal \texttt{en\_config} se encuentra activa en '1'. Esta habilitación ocurre cuando la FSM principal se encuentra en el estado \texttt{ST\_CONFIG}. \\
+
+Luego, el estado actual de cada máquina se refleja mediante una salida binaria de dos bits (\texttt{out\_attack}, \texttt{out\_decay}, \texttt{out\_sustain} y \texttt{out\_release}), que permite identificar visualmente el nivel seleccionado para cada parámetro. Los cuatro niveles disponibles y sus valores asociados son los siguientes:
+
+\begin{itemize}
+    \item \textbf{Nivel 1 (00):} \texttt{attack\_step = 10}, \texttt{decay\_step = 8}, \texttt{sustain\_lvl = 255} (100\%) y \texttt{release\_step = 8}.
+
+    \item \textbf{Nivel 2 (01):} \texttt{attack\_step = 5}, \texttt{decay\_step = 4}, \texttt{sustain\_lvl = 200} (aproximadamente 78\%) y \texttt{release\_step = 4}.
+
+    \item \textbf{Nivel 3 (10):} \texttt{attack\_step = 2}, \texttt{decay\_step = 2}, \texttt{sustain\_lvl = 150} (aproximadamente 58\%) y \texttt{release\_step = 2}. Este es el estado inicial de \textit{Sustain} después del reinicio.
+
+    \item \textbf{Nivel 4 (11):} \texttt{attack\_step = 1}, \texttt{decay\_step = 1}, \texttt{sustain\_lvl = 100} (aproximadamente 39\%) y \texttt{release\_step = 1}.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        ->, >=Stealth, node distance=4.5cm, auto, semithick,
+        every state/.style={minimum size=2.1cm, align=center}
+    ]
+
+        % Estados de configuración cíclica
+        \node[state, initial] (S0) {$N_0$ \\ \tiny \textsf{LED = 00} \\ \tiny \textsf{(Nivel 1)}};
+        \node[state] (S1) [right=of S0] {$N_1$ \\ \tiny \textsf{LED = 01} \\ \tiny \textsf{(Nivel 2)}};
+        \node[state] (S2) [below=of S1] {$N_2$ \\ \tiny \textsf{LED = 10} \\ \tiny \textsf{(Nivel 3)}};
+        \node[state] (S3) [below=of S0] {$N_3$ \\ \tiny \textsf{LED = 11} \\ \tiny \textsf{(Nivel 4)}};
+
+        % Transiciones cíclicas habilitadas por en_config
+        \path
+            (S0) edge[bend left=15] node[above] {\small en\_config $\land$ btn\_a/d/s/r} (S1)
+            (S1) edge[bend left=15] node[right] {\small en\_config $\land$ btn\_a/d/s/r} (S2)
+            (S2) edge[bend left=15] node[below] {\small en\_config $\land$ btn\_a/d/s/r} (S3)
+            (S3) edge[bend left=15] node[left] {\small en\_config $\land$ btn\_a/d/s/r} (S0);
+    \end{tikzpicture}
+    \caption{Diagrama de estados general para las cuatro FSM de configuración ADSR. En el parámetro \textit{Sustain}, el estado inicial después del reinicio corresponde a $N_2$ (\texttt{10}).}
+    \label{fig:fsm_adsr_cfg}
+\end{figure}
+
+\subsubsection{FSM de Ejecución de la Envolvente ADSR}
+
+La generación dinámica de la envolvente de amplitud, representada mediante una ganancia (\texttt{gain}) de 0 a 255, es controlada por una FSM de cinco estados: \texttt{ST\_IDLE}, \texttt{ST\_ATTACK}, \texttt{ST\_DECAY}, \texttt{ST\_SUSTAIN} y \texttt{ST\_RELEASE}. Esta máquina se actualiza mediante cada pulso de temporización \texttt{tick\_env}, con una frecuencia aproximada de 1 kHz, y responde al estado de la señal \texttt{key\_pressed}, que indica si existe una nota activa en la entrada correspondiente a la voz. \\
+
+El funcionamiento de cada estado es el siguiente:
+
+\begin{itemize}
+    \item \textbf{\texttt{ST\_IDLE}:} Mantiene la ganancia en cero (\texttt{gain = 0}). Cuando detecta que \texttt{key\_pressed = '1'}, inicia la etapa de ataque y transita a \texttt{ST\_ATTACK}.
+
+    \item \textbf{\texttt{ST\_ATTACK}:} Incrementa progresivamente la ganancia mediante pasos definidos por \texttt{attack\_step}, hasta alcanzar el valor máximo de 255. Al llegar a este nivel, transita a \texttt{ST\_DECAY}. Si la tecla se libera antes de completar el ataque, pasa directamente a \texttt{ST\_RELEASE}.
+
+    \item \textbf{\texttt{ST\_DECAY}:} Reduce la ganancia mediante pasos definidos por \texttt{decay\_step}, hasta alcanzar el nivel de sostenimiento establecido en \texttt{sustain\_lvl}. Al alcanzar dicho valor, transita a \texttt{ST\_SUSTAIN}. Si la tecla se libera antes de completar esta etapa, pasa a \texttt{ST\_RELEASE}.
+
+    \item \textbf{\texttt{ST\_SUSTAIN}:} Mantiene constante la ganancia en el nivel configurado mediante \texttt{sustain\_lvl}, mientras \texttt{key\_pressed = '1'}. Cuando se libera la tecla (\texttt{key\_pressed = '0'}), inicia la etapa de liberación.
+
+    \item \textbf{\texttt{ST\_RELEASE}:} Disminuye progresivamente la ganancia mediante pasos definidos por \texttt{release\_step}, hasta alcanzar cero. Una vez completada esta etapa, regresa a \texttt{ST\_IDLE}. Si se detecta una nueva nota antes de concluir la caída, el sistema puede reiniciar el ataque.
+\end{itemize}
+
+\section{Estrategia de Generación de Audio}
+
+La generación de audio del sintetizador opera de forma síncrona con una frecuencia de reloj de 50 MHz y utiliza muestras digitales de 8 bits en formato \textit{offset-binary}, cuyo rango va de 0 a 255. En esta representación, el valor 128 corresponde al punto medio de la señal y representa el silencio digital. \\
+
+En esta sección se describe primero la ruta de generación de notas en vivo, desde la lectura de los botones físicos hasta la salida PWM. Posteriormente, se explica la ruta de grabación y reproducción de secuencias mediante el módulo \texttt{bram\_sequencer}.
+
+\subsection{Ruta de Generación de Notas en Vivo}
+
+\subsubsection{Acondicionamiento y Antirrebote (\texttt{debouncer})}
+
+El módulo \texttt{debouncer} se encarga de acondicionar las señales provenientes de los 24 botones físicos del sistema, evitando que las variaciones eléctricas producidas durante una pulsación sean interpretadas como múltiples eventos. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk} (50 MHz), \texttt{rst} (activo en bajo) y \texttt{btn\_raw[23:0]} (24 botones físicos activos en bajo).
+    \item \textbf{Salidas:} \texttt{btn\_level[23:0]} (estado estable de los botones, activo en alto) y \texttt{btn\_pulse[23:0]} (pulso síncrono de un ciclo de reloj para los botones de control y configuración).
+\end{itemize}
+
+\textbf{Lógica interna:} \\
+
+Primero, el módulo invierte la polaridad de las entradas físicas mediante la operación \texttt{btn\_active <= not btn\_raw}. Posteriormente, las 24 señales pasan por dos registros en cascada (\texttt{sync\_0} y \texttt{sync\_1}), con el propósito de reducir el riesgo de metaestabilidad al incorporarlas al dominio de reloj del sistema. \\
+
+Después, cada entrada utiliza un contador independiente para comprobar que su estado permanezca estable durante un intervalo determinado. El valor configurado es $N_{debounce}$. Este valor se obtiene considerando una frecuencia de reloj de 50 MHz y un tiempo de antirrebote de 10 ms:
+
+\[
+N_{\text{debounce}} = f_{\text{clk}} \cdot t_{\text{debounce}}
+\]
+
+\[
+N_{\text{debounce}} =
+50 \times 10^6 \cdot 10 \times 10^{-3}
+= 500\,000
+\]
+
+Una vez transcurrido este intervalo, el módulo actualiza el registro de estado estable \texttt{state\_reg}. Finalmente, compara su valor con el registro anterior \texttt{state\_reg\_prev} para generar un pulso de un solo ciclo de reloj en \texttt{btn\_pulse} cuando detecta una nueva pulsación.
+
+\subsubsection{Control de Modos (\texttt{fsm\_main})}
+
+El módulo \texttt{fsm\_main} controla los modos generales de operación del sintetizador mediante una máquina de estados finitos tipo Moore de cuatro estados. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst}, \texttt{btn\_mode} (pulso filtrado desde \texttt{debouncer}) y \texttt{full} (bandera de memoria llena proveniente de \texttt{bram\_sequencer}).
+    \item \textbf{Salidas:} \texttt{led\_rgb[2:0]} (lógica negativa), \texttt{sel} (selector del multiplexor \texttt{BUSMUX}), \texttt{rec\_en}, \texttt{play\_en}, \texttt{cfg\_en} y \texttt{en\_metro}.
+\end{itemize}
+
+\textbf{Lógica interna:} \\
+
+Como se explicó en la Sección 4.1, la máquina de estados controla los cuatro modos de operación: Interpretación (\texttt{ST\_INTERPRET}), Grabación (\texttt{ST\_RECORD}), Reproducción (\texttt{ST\_PLAYBACK}) y Configuración (\texttt{ST\_CONFIG}). \\
+
+Durante el modo de interpretación, la señal \texttt{sel} permanece en alto para dirigir el vector de notas físicas \texttt{btn\_level[11:0]} hacia la etapa de polifonía. Asimismo, \texttt{en\_metro} permanece habilitada para permitir el funcionamiento del metrónomo.
+
+\subsubsection{Asignación de Polifonía (\texttt{voice\_allocator})}
+
+El módulo \texttt{voice\_allocator} distribuye las notas activas entre los tres canales disponibles de síntesis, permitiendo ejecutar acordes de hasta tres notas simultáneas. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst} y \texttt{note\_vec[11:0]} (vector de notas activas proveniente del multiplexor \texttt{BUSMUX}).
+    \item \textbf{Salidas:} \texttt{note\_v1[11:0]}, \texttt{note\_v2[11:0]} y \texttt{note\_v3[11:0]} (vectores con un máximo de una nota activa por canal de síntesis).
+\end{itemize}
+
+\textbf{Lógica interna:} \\
+
+El módulo opera de forma síncrona y conserva la asignación de cada canal mediante los registros \texttt{voice\_1\_reg}, \texttt{voice\_2\_reg} y \texttt{voice\_3\_reg}. \\
+
+En cada flanco de reloj, primero libera las voces cuyas teclas fueron soltadas. Posteriormente, identifica las notas que ya se encuentran asignadas mediante la operación lógica OR de los tres vectores. Finalmente, recorre las 12 posiciones de \texttt{note\_vec} y asigna las nuevas notas a la primera voz disponible. \\
+
+Esta estrategia permite conservar las asignaciones de las notas que permanecen presionadas, evitando interrupciones innecesarias al modificar un acorde.
+
+\subsubsection{Síntesis Digital Directa (\texttt{dds\_generator})}
+
+El módulo \texttt{dds\_generator} implementa la generación de las señales musicales mediante la técnica de Síntesis Digital Directa (DDS). Se utiliza una instancia independiente para cada una de las tres voces del sintetizador. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst} y \texttt{note\_vec[11:0]} (una instancia por cada vector de notas: \texttt{note\_v1}, \texttt{note\_v2} y \texttt{note\_v3}).
+    \item \textbf{Salidas:} \texttt{wave\_out[7:0]} (muestra de audio de 8 bits centrada en 128).
+\end{itemize}
+
+\textbf{Lógica interna e implementación del DDS:} \\
+
+El bloque utiliza un acumulador de fase de 32 bits (\texttt{phase\_acc}) y una memoria ROM (\texttt{SINE\_ROM}) de 256 posiciones, que almacena muestras precalculadas de una señal senoidal de 8 bits. Los valores de la tabla abarcan el intervalo de 0 a 255, con un punto medio de 128. \\
+
+Para generar cada nota, un decodificador combinacional identifica la tecla activa y asigna su correspondiente Palabra de Sintonía de Frecuencia (\textit{Frequency Tuning Word}, FTW). Este valor se calcula mediante la siguiente expresión:
+
+\[
+FTW =
+\operatorname{round}
+\left(
+\frac{f_{\text{out}} \cdot 2^{N}}{f_{\text{clk}}}
+\right)
+\]
+
+Donde:
+
+\begin{itemize}
+    \item \(f_{\text{out}}\): frecuencia de la nota musical deseada.
+    \item \(f_{\text{clk}}\): frecuencia del reloj del sistema, en este caso 50 MHz.
+    \item \(N\): número de bits del acumulador de fase, en este caso 32.
+    \item \(FTW\): palabra de sintonía que determina el incremento de fase en cada ciclo de reloj.
+\end{itemize}
+
+Por lo tanto, para este proyecto la expresión queda:
+
+\[
+FTW =
+\operatorname{round}
+\left(
+\frac{f_{\text{out}} \cdot 2^{32}}{50 \times 10^6}
+\right)
+\]
+
+Las frecuencias de las notas se obtienen a partir de la escala temperada, tomando como referencia la nota La4, cuya frecuencia es de 440 Hz. La relación entre las notas se expresa mediante:
+
+\[
+f_n = 440 \cdot 2^{\frac{n-69}{12}}
+\]
+
+Donde \(n\) representa el número MIDI de la nota (código numérico del 0 al 127 que representa cada nota musical) y La4 corresponde al valor 69. \\
+
+A partir de estas expresiones se obtienen las frecuencias y palabras de sintonía utilizadas por el decodificador:
+
+\begin{table}[H]
+    \centering
+    \label{tab:dds_ftw}
+    \begin{tabular}{|c|c|r|}
+        \hline
+        \textbf{Nota} & \textbf{Frecuencia (Hz)} & \textbf{FTW (decimal)} \\ \hline
+        Do4 & 261.63 & 22474 \\ \hline
+        Do\#4 & 277.18 & 23810 \\ \hline
+        Re4 & 293.66 & 25225 \\ \hline
+        Re\#4 & 311.13 & 26726 \\ \hline
+        Mi4 & 329.63 & 28315 \\ \hline
+        Fa4 & 349.23 & 29999 \\ \hline
+        Fa\#4 & 369.99 & 31782 \\ \hline
+        Sol4 & 392.00 & 33673 \\ \hline
+        Sol\#4 & 415.30 & 35674 \\ \hline
+        La4 & 440.00 & 37796 \\ \hline
+        La\#4 & 466.16 & 40043 \\ \hline
+        Si4 & 493.88 & 42424 \\ \hline
+    \end{tabular}
+    \caption{Frecuencias y palabras de sintonía de las notas musicales.}
+\end{table}
+
+Por ejemplo, para la nota Do4, cuya frecuencia es de 261.63 Hz, se obtiene:
+
+\[
+FTW_{\text{Do4}} =
+\operatorname{round}
+\left(
+\frac{261.63 \cdot 2^{32}}{50 \times 10^6}
+\right)
+= 22474
+\]
+
+De manera equivalente, para La4:
+
+\[
+FTW_{\text{La4}} =
+\operatorname{round}
+\left(
+\frac{440 \cdot 2^{32}}{50 \times 10^6}
+\right)
+= 37796
+\]
+
+En cada ciclo de reloj, el acumulador suma el valor de \texttt{freq\_word}. Los ocho bits más significativos del acumulador (\texttt{phase\_acc(31 downto 24)}) se utilizan como índice para consultar la tabla senoidal. De esta manera, el acumulador recorre continuamente los valores de fase y la ROM entrega la muestra correspondiente de la señal. \\
+
+Cuando no existe una nota activa, el acumulador se reinicia a cero y la salida permanece en el punto medio digital. La implementación principal del acumulador y la lectura de la ROM se muestran a continuación:
+
+\begin{verbatim}
+-- Acumulador de fase sincronico y lectura de ROM
+process(clk, rst)
+begin
+    if rst = '0' then
+        phase_acc <= (others => '0');
+    elsif rising_edge(clk) then
+        if freq_word /= 0 then
+            phase_acc <= phase_acc + freq_word;
+        else
+            phase_acc <= (others => '0');
+        end if;
+    end if;
+end process;
+
+phase_msb <= to_integer(phase_acc(31 downto 24));
+wave_out  <= std_logic_vector(to_unsigned(SINE_ROM(phase_msb), 8));
+\end{verbatim}
+
+Adicionalmente, el código del módulo conserva una implementación alternativa comentada para generar una onda triangular continua. Esta opción utiliza los bits más significativos del acumulador para construir una rampa ascendente y descendente, en caso de requerirse una forma de onda distinta a la senoidal.
+
+\subsubsection{Envolvente ADSR (\texttt{adsr\_envelope})}
+
+El módulo \texttt{adsr\_envelope} modifica la amplitud de cada nota mediante una envolvente ADSR, compuesta por las etapas de ataque (\textit{Attack}), decaimiento (\textit{Decay}), sostenimiento (\textit{Sustain}) y liberación (\textit{Release}). \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst}, \texttt{en\_config} (desde \texttt{fsm\_main}), \texttt{btn\_a}, \texttt{btn\_d}, \texttt{btn\_s}, \texttt{btn\_r}, \texttt{note\_vec[11:0]} y \texttt{wave\_in[7:0]} (muestra proveniente del DDS).
+    \item \textbf{Salidas:} \texttt{out\_attack[1:0]}, \texttt{out\_decay[1:0]}, \texttt{out\_sustain[1:0]}, \texttt{out\_release[1:0]}, \texttt{note\_led} y \texttt{adsr\_audio[7:0]}.
+\end{itemize}
+
+\textbf{Lógica interna e implementación del ADSR:} \\
+
+Un divisor de frecuencia genera la señal de actualización \texttt{tick\_env}, que permite modificar la ganancia de la envolvente aproximadamente cada milisegundo. Para ello, se utiliza el valor $N_{env}$, el cual se obtiene mediante:
+
+\[
+N_{\text{env}} =
+f_{\text{clk}} \cdot t_{\text{env}}
+\]
+
+\[
+N_{\text{env}} =
+50 \times 10^6 \cdot 1 \times 10^{-3}
+= 50\,000
+\]
+
+Por lo tanto, la frecuencia de actualización es:
+
+\[
+f_{\text{env}} =
+\frac{50\,000\,000}{50\,000}
+= 1000 \text{ Hz}
+\]
+
+La ganancia \texttt{gain} varía entre 0 y 255 de acuerdo con la máquina de estados de cinco etapas descrita en la Sección 4.2.2. \\
+
+Para aplicar la envolvente sin introducir un desplazamiento de corriente directa, primero se centra la muestra de entrada restándole 128. Después, el resultado se multiplica por la ganancia actual y se divide entre 256 mediante un desplazamiento aritmético de ocho posiciones. Finalmente, se vuelve a sumar 128 para recuperar el formato \textit{offset-binary}. La operación puede expresarse matemáticamente como:
+
+\[
+y =
+\frac{(x-128)\cdot G}{256}+128
+\]
+
+Donde:
+
+\begin{itemize}
+    \item \(x\): muestra de audio proveniente del DDS.
+    \item \(G\): ganancia de la envolvente, entre 0 y 255.
+    \item \(y\): muestra de audio modificada por la envolvente.
+\end{itemize}
+
+Cuando \(G=0\), la salida se encuentra en 128, que representa el silencio. Cuando \(G=255\), la señal conserva prácticamente toda su amplitud original. \\
+
+La operación principal se implementa de la siguiente manera:
+
+\begin{verbatim}
+process(clk)
+    variable wave_centered : signed(8 downto 0);
+    variable gain_signed   : signed(8 downto 0);
+begin
+    if rising_edge(clk) then
+        wave_centered := signed('0' & wave_in) -
+                         to_signed(128, 9);
+
+        gain_signed := signed('0' & gain);
+
+        mult_result <= wave_centered * gain_signed;
+    end if;
+end process;
+
+scaled_sample <= resize(shift_right(mult_result, 8), 9)
+                 + to_signed(128, 9);
+
+adsr_audio <= std_logic_vector(scaled_sample(7 downto 0));
+\end{verbatim}
+
+\subsubsection{Metrónomo (\texttt{metronome})}
+
+El módulo \texttt{metronome} genera una señal sonora independiente para marcar el tempo de la interpretación. Su funcionamiento puede habilitarse o deshabilitarse manualmente y cuenta con cuatro opciones de velocidad. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst}, \texttt{en\_metro} (permiso desde \texttt{fsm\_main}), \texttt{btn\_metro} (conmutación de encendido y apagado), \texttt{btn\_bpm\_up} y \texttt{btn\_bpm\_dn}.
+    \item \textbf{Salidas:} \texttt{metro\_led} (indicador visual del pulso) y \texttt{metro\_audio[7:0]} (señal de audio del clic).
+\end{itemize}
+
+\textbf{Lógica interna:} \\
+
+El registro \texttt{metro\_user\_on} controla el encendido manual del metrónomo, mientras que \texttt{bpm\_sel} selecciona uno de los cuatro tempos disponibles: 60, 90, 120 y 160 BPM. \\
+
+Cuando las señales \texttt{en\_metro} y \texttt{metro\_user\_on} se encuentran activas, el contador de compás genera el pulso visual y habilita la señal sonora durante 30 ms. El número de ciclos necesario para obtener este intervalo se calcula mediante:
+
+\[
+N_{\text{click}} =
+f_{\text{clk}} \cdot t_{\text{click}}
+\]
+
+\[
+N_{\text{click}} =
+50 \times 10^6 \cdot 30 \times 10^{-3}
+= 1\,500\,000
+\]
+
+Durante ese intervalo, un oscilador de 1 kHz genera el tono del clic utilizando el parámetro \texttt{TONE\_LIMIT = 25000}. La señal alterna entre los valores 158 y 98, correspondientes a una variación de amplitud de \(+30\) y \(-30\) respecto al punto medio digital. El resto del tiempo, la salida permanece en 128, que representa el silencio. \\
+
+El valor del contador del oscilador se justifica considerando que una señal cuadrada de 1 kHz debe cambiar de nivel cada medio periodo:
+
+\[
+t_{\text{semiperiodo}} =
+\frac{1}{2 \cdot 1000}
+= 0.5 \text{ ms}
+\]
+
+Por lo tanto:
+
+\[
+N_{\text{tono}} =
+50 \times 10^6 \cdot 0.5 \times 10^{-3}
+= 25\,000
+\]
+
+\subsubsection{Mezclador de Audio (\texttt{audio\_mixer})}
+
+El módulo \texttt{audio\_mixer} combina las señales de audio provenientes de las tres voces del sintetizador y del metrónomo, generando una única señal digital para las etapas posteriores. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst}, \texttt{adsr\_audio\_1[7:0]}, \texttt{adsr\_audio\_2[7:0]}, \texttt{adsr\_audio\_3[7:0]} y \texttt{metro\_audio[7:0]}.
+    \item \textbf{Salida:} \texttt{mix\_audio[7:0]}.
+\end{itemize}
+
+\textbf{Lógica interna:} \\
+
+Como las señales utilizan el formato \textit{offset-binary}, el mezclador primero resta 128 a cada una para convertirlas a valores con signo centrados en cero. Posteriormente, suma las tres voces y divide el resultado entre tres para obtener un promedio que reduzca la amplitud acumulada. La operación se expresa como:
+
+\[
+V_{\text{prom}} =
+\frac{V_1+V_2+V_3}{3}
+\]
+
+Después, se incorpora la señal centrada del metrónomo:
+
+\[
+V_{\text{mezcla}} =
+V_{\text{prom}} + V_{\text{metro}}
+\]
+
+Finalmente, se aplica saturación digital para limitar el resultado al intervalo representable por una muestra de 8 bits con signo:
+
+\[
+-128 \leq V_{\text{mezcla}} \leq 127
+\]
+
+Si el resultado supera estos límites, se asigna el valor máximo o mínimo correspondiente. De lo contrario, se suma nuevamente 128 para recuperar el formato \textit{offset-binary}. \\
+
+La implementación principal se muestra a continuación:
+
+\begin{verbatim}
+voices_sum := resize(v1_centered, 11) +
+              resize(v2_centered, 11) +
+              resize(v3_centered, 11);
+
+voices_avg := voices_sum / to_signed(3, 11);
+
+sum_audio := voices_avg + resize(metro_centered, 11);
+
+if sum_audio > to_signed(127, 11) then
+    mix_audio <= (others => '1');
+elsif sum_audio < to_signed(-128, 11) then
+    mix_audio <= (others => '0');
+else
+    offset_audio := sum_audio + to_signed(128, 11);
+    mix_audio <= std_logic_vector(offset_audio(7 downto 0));
+end if;
+\end{verbatim}
+
+\subsubsection{Control de Volumen (\texttt{volume\_control})}
+
+El módulo \texttt{volume\_control} permite modificar la amplitud general de la señal de audio mediante cuatro niveles de volumen y una opción de silencio. Este control es independiente de la envolvente ADSR, por lo que puede modificar el volumen maestro sin alterar los parámetros individuales de las notas. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst}, \texttt{btn\_vol\_up}, \texttt{btn\_vol\_dn}, \texttt{btn\_mute} y \texttt{mix\_audio[7:0]}.
+    \item \textbf{Salida:} \texttt{base\_audio[7:0]}.
+\end{itemize}
+
+\textbf{Lógica interna:} \\
+
+El registro \texttt{vol\_level} selecciona uno de los cuatro niveles de volumen disponibles:
+
+\begin{table}[H]
+    \centering
+    \label{tab:volumen}
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \textbf{Nivel} & \textbf{Volumen nominal} & \textbf{\texttt{vol\_factor}} \\ \hline
+        0 & 25\% & 64 \\ \hline
+        1 & 50\% & 128 \\ \hline
+        2 & 75\% & 192 \\ \hline
+        3 & 100\% & 255 \\ \hline
+    \end{tabular}
+    \caption{Niveles de volumen y factores de escala}
+\end{table}
+
+Los factores se obtienen tomando como referencia el rango máximo de 8 bits, cuyo valor es 255. Para los niveles intermedios se utilizan aproximaciones enteras:
+
+\[
+V_{\text{factor}} =
+\operatorname{round}(255 \cdot V_{\text{porcentaje}})
+\]
+
+Por ejemplo:
+
+\[
+V_{25\%} = \operatorname{round}(255 \cdot 0.25)
+\approx 64
+\]
+
+Para modificar la amplitud, el módulo centra la señal restándole 128, multiplica el resultado por el factor seleccionado y divide entre 256. Finalmente, suma nuevamente 128:
+
+\[
+y =
+\frac{(x-128)\cdot V_{\text{factor}}}{256}
++128
+\]
+
+Cuando \texttt{mute\_reg = '1'}, la salida se fuerza a 128, por lo que no se genera una variación respecto al punto medio digital. En caso contrario, se aplica el factor correspondiente al nivel seleccionado.
+
+\subsubsection{Modulador PWM (\texttt{pwm\_dac})}
+
+El módulo \texttt{pwm\_dac} convierte la muestra digital de 8 bits en una señal de un solo bit mediante modulación por ancho de pulso (PWM). Esta señal se dirige posteriormente al filtro pasa-bajas externo para recuperar una señal analógica aproximada. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk} (50 MHz), \texttt{rst} y \texttt{base\_audio[7:0]}.
+    \item \textbf{Salida:} \texttt{pwm\_out} (señal digital de un bit hacia el filtro RC externo).
+\end{itemize}
+
+\textbf{Lógica interna:} \\
+
+El módulo utiliza un contador libre de 8 bits (\texttt{pwm\_cnt}), cuyo rango va de 0 a 255. En cada ciclo de reloj, el contador se incrementa y se compara con el valor de la muestra de audio. Si el contador es menor que la muestra, la salida PWM se coloca en alto; en caso contrario, se coloca en bajo. \\
+
+La frecuencia de la portadora depende del número de estados del contador:
+
+\[
+f_{\text{PWM}} =
+\frac{f_{\text{clk}}}{2^8}
+\]
+
+Sustituyendo la frecuencia del reloj:
+
+\[
+f_{\text{PWM}} =
+\frac{50\,000\,000}{256}
+\approx 195\,312.5 \text{ Hz}
+\]
+
+Por lo tanto, la frecuencia de la portadora PWM es aproximadamente de 195.3 kHz. \\
+
+La comparación se implementa de la siguiente manera:
+
+\begin{verbatim}
+if rising_edge(clk) then
+    pwm_cnt <= pwm_cnt + 1;
+
+    if pwm_cnt < unsigned(base_audio) then
+        pwm_out <= '1';
+    else
+        pwm_out <= '0';
+    end if;
+end if;
+\end{verbatim}
+
+La proporción de tiempo que la señal permanece en alto depende del valor de entrada. Por ejemplo, una muestra de 128 produce un ciclo de trabajo cercano al 50\%, que corresponde al punto medio digital y representa el silencio en el formato utilizado. \\
+
+La salida PWM se conecta a un filtro pasa-bajas RC externo, encargado de atenuar la componente de alta frecuencia de la portadora. Posteriormente, la señal acondicionada se conecta a una etapa de amplificación PAM8403 y a una bocina de 8~$\Omega$.
+
+\subsection{Ruta de Grabación y Reproducción (\texttt{bram\_sequencer})}
+
+En los modos de Grabación (\texttt{ST\_RECORD}) y Reproducción (\texttt{ST\_PLAYBACK}), el módulo \texttt{bram\_sequencer} permite almacenar y recuperar secuencias musicales. Durante estos modos, el multiplexor \texttt{BUSMUX} puede seleccionar la salida de la memoria en lugar de las notas provenientes directamente del teclado físico, mediante la señal \texttt{sel = '0'}. \\
+
+\textbf{Entradas y salidas:}
+
+\begin{itemize}
+    \item \textbf{Entradas:} \texttt{clk}, \texttt{rst}, \texttt{rec\_en}, \texttt{play\_en}, \texttt{btn\_play\_stop} y \texttt{note\_in[11:0]} (vector de notas proveniente del módulo \texttt{debouncer}).
+    \item \textbf{Salidas:} \texttt{note\_out[11:0]} (hacia la entrada correspondiente del multiplexor \texttt{BUSMUX}) y \texttt{full} (bandera de memoria llena hacia \texttt{fsm\_main}).
+\end{itemize}
+
+\textbf{Lógica interna y organización de memoria:} \\
+
+El módulo define un arreglo de memoria interno (\texttt{ram\_type}), inferido como Block RAM, con una capacidad de 64 eventos. Cada posición almacena una palabra de 28 bits, distribuida de la siguiente manera:
+
+\begin{itemize}
+    \item \textbf{Bits [27:16] (12 bits):} vector de notas o acorde activo. Cuando no existe ninguna nota presionada, se almacena el valor \texttt{000000000000}, que representa un intervalo de silencio.
+    \item \textbf{Bits [15:0] (16 bits):} duración del evento, expresada en pasos de 10 ms.
+\end{itemize}
+
+El intervalo de tiempo de 10 ms se obtiene mediante un contador que utiliza:
+
+\[
+N_{\text{tick}} =
+f_{\text{clk}} \cdot t_{\text{tick}}
+\]
+
+\[
+N_{\text{tick}} =
+50 \times 10^6 \cdot 10 \times 10^{-3}
+= 500\,000
+\]
+
+Por lo tanto, cada incremento del contador \texttt{event\_elapsed} representa 10 ms de duración. \\
+
+Durante la grabación (\texttt{rec\_en = '1'}), una pulsación de \texttt{btn\_play\_stop} permite iniciar o detener el proceso. Mientras la grabación está activa, el módulo cuenta el tiempo transcurrido y detecta los cambios en \texttt{note\_in}. Cuando el vector de notas cambia, almacena el estado anterior y su duración en la siguiente posición disponible de la memoria. Al detener la grabación también se confirma el último evento pendiente. \\
+
+La duración de cada evento se almacena como un número de pasos de 10 ms. Por lo tanto, el tiempo correspondiente a un evento se calcula mediante:
+
+\[
+t_{\text{evento}} =
+N_{\text{pasos}} \cdot 10 \text{ ms}
+\]
+
+La capacidad de 16 bits permite representar valores de duración entre 0 y 65\,535 pasos, aunque la capacidad total de grabación también está limitada por las 64 posiciones disponibles en memoria. \\
+
+Cuando se completa el evento número 64, el módulo activa la bandera \texttt{full}, indicando que la memoria está llena. Esta señal es recibida por \texttt{fsm\_main}, que permite regresar automáticamente al modo de interpretación. \\
+
+Durante la reproducción (\texttt{play\_en = '1'}), el botón \texttt{btn\_play\_stop} permite iniciar, pausar o reanudar la lectura secuencial de los eventos almacenados. El módulo entrega cada vector de notas mediante \texttt{note\_out} y conserva su duración correspondiente antes de avanzar al siguiente evento. \\
+
+La escritura de un evento y la actualización de la bandera de memoria llena se realizan mediante una lógica equivalente a la siguiente:
+
+\begin{verbatim}
+if commit_event then
+    if event_count < MAX_EVENTS then
+        ram(event_count) <= commit_note &
+            std_logic_vector(to_unsigned(commit_duration, 16));
+
+        if event_count = MAX_EVENTS - 1 then
+            event_count <= MAX_EVENTS;
+            full_i      <= '1';
+            rec_active  <= '0';
+        else
+            event_count <= event_count + 1;
+        end if;
+    end if;
+end if;
+\end{verbatim}
+
+\section{Integración del Sistema y Simulaciones}
+
+\subsection{Integración y Compilación en Quartus II 13.0sp1}
+
+Una vez implementados los módulos individuales en VHDL, se realizó su interconexión en el diagrama de bloques principal (\texttt{sintetizador\_digital.bdf}) dentro de Quartus II 13.0sp1 Web Edition. Esta versión se seleccionó debido a su compatibilidad con la FPGA Altera Cyclone II (\texttt{EP2C5T144C8}) utilizada en el proyecto. \\
+
+Durante este proceso se conectaron los bloques de control, generación de audio, almacenamiento y procesamiento de señales, respetando las entradas, salidas y señales de habilitación definidas para cada módulo. Posteriormente, se ejecutó el proceso de compilación  para comprobar la consistencia del diseño y detectar posibles errores.
+
+\subsection{Verificación Funcional de los Módulos Representativos}
+
+Antes de realizar las pruebas finales sobre la tarjeta FPGA, se llevaron a cabo simulaciones funcionales mediante la herramienta \textbf{University Program VWF}, utilizando el simulador de Quartus II y copiando los archivos \texttt{.vhd} correspondientes en otro proyecto. \\
+
+La verificación se concentró en seis módulos representativos del sistema: la máquina de estados principal, el generador DDS, la envolvente ADSR, el secuenciador en memoria, el asignador de voces y el mezclador de audio. El objetivo fue comprobar sus principales condiciones de operación, transiciones de estado y respuestas ante diferentes combinaciones de entradas.
+
+\subsubsection{Máquina de Estados Principal (\texttt{fsm\_main})}
+
+En esta simulación se verificó el comportamiento de la máquina de estados principal durante una ventana de 400 ns. Inicialmente, se aplicó la señal de reinicio \texttt{rst}, comprobando que el sistema ingresara al estado \texttt{ST\_INTERPRET}, con las salidas \texttt{led\_rgb = 110}, \texttt{sel = 1} y \texttt{en\_metro = 1}.
+
+Posteriormente, se aplicaron pulsos sucesivos en \texttt{btn\_mode} para comprobar la secuencia de transiciones entre los cuatro modos de operación:
+
+\begin{itemize}
+    \item \textbf{Interpretación (\texttt{ST\_INTERPRET}):} \texttt{led\_rgb = 110}, \texttt{sel = 1} y \texttt{en\_metro = 1}.
+    \item \textbf{Grabación (\texttt{ST\_RECORD}):} \texttt{led\_rgb = 011} y \texttt{rec\_en = 1}.
+    \item \textbf{Reproducción (\texttt{ST\_PLAYBACK}):} \texttt{led\_rgb = 101}, \texttt{play\_en = 1}, \texttt{sel = 0} y \texttt{en\_metro = 0}.
+    \item \textbf{Configuración (\texttt{ST\_CONFIG}):} \texttt{led\_rgb = 001} y \texttt{cfg\_en = 1}.
+\end{itemize}
+
+Finalmente, se comprobó el retorno al estado de interpretación después de completar el ciclo. También se verificó que la activación de \texttt{full = 1} fuera del estado de grabación no modificara las salidas de control de la máquina.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{sim_fsm_main.png}
+    \caption{Simulación funcional de \texttt{fsm\_main}.}
+    \label{fig:placeholder}
+\end{figure}
+
+\subsubsection{Generador DDS (\texttt{dds\_generator})}
+
+Para verificar el generador DDS se utilizó un periodo de reloj de 20 ns, equivalente a una frecuencia de 50 MHz. Durante la simulación se aplicaron diferentes valores en \texttt{note\_vec}, correspondientes al estado de reposo (\texttt{"000000000000"}), la nota Do4 (\texttt{"000000000001"}) y la nota Si4 (\texttt{"100000000000"}). \\
+
+Se comprobó que, durante el reposo, el acumulador de fase permaneciera reiniciado y la salida \texttt{wave\_out} se mantuviera en el valor 128. Al activar una nota, el acumulador comenzó a incrementarse de acuerdo con su correspondiente palabra de sintonía (\texttt{freq\_word}). \\
+
+Debido a que el acumulador utiliza 32 bits y la ROM se direcciona mediante sus ocho bits más significativos, el cambio de las muestras de salida no necesariamente resulta visible durante una ventana de simulación de 1 $\mu$s. Por ello, para observar adecuadamente la señal senoidal es necesario ampliar el intervalo de simulación y permitir que el acumulador avance lo suficiente para modificar su dirección de lectura.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{sim_dds_generator.png}
+    \caption{ Simulación funcional de \texttt{dds\_generator}.}
+    \label{fig:placeholder}
+\end{figure}
+
+\subsubsection{Envolvente ADSR (\texttt{adsr\_envelope})}
+
+En esta prueba se verificó principalmente la lógica de configuración de los parámetros ADSR y el funcionamiento de la señal de habilitación \texttt{en\_config}. Para aislar esta parte del módulo, se mantuvieron \texttt{wave\_in = 255} y \texttt{note\_vec = 0}, por lo que la salida de audio permaneció en el punto medio digital (\texttt{adsr\_audio = 128}). \\
+
+Mientras \texttt{en\_config = 1}, se aplicaron pulsos individuales en los botones \texttt{btn\_s}, \texttt{btn\_r}, \texttt{btn\_d} y \texttt{btn\_a}, comprobando que los registros de selección correspondientes avanzaran de manera cíclica entre sus cuatro configuraciones binarias. \\
+
+Posteriormente, se deshabilitó la configuración mediante \texttt{en\_config = 0} y se aplicó un nuevo pulso en \texttt{btn\_s}. Con ello se comprobó que el cambio fuera ignorado y que la salida \texttt{out\_sustain} conservara su valor anterior.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{sim_adsr_envelope.png}
+    \caption{Simulación funcional de \texttt{adsr\_envelope}.}
+    \label{fig:placeholder}
+\end{figure}
+
+\subsubsection{Secuenciador en Memoria (\texttt{bram\_sequencer})}
+
+Para comprobar el funcionamiento del secuenciador se realizó una simulación con un divisor de tiempo reducido, de manera que los eventos pudieran observarse dentro de una ventana de simulación de aproximadamente 1 $\mu$s. \\
+
+Se habilitó el modo de grabación mediante \texttt{rec\_en = 1} y se aplicaron dos vectores de notas diferentes en \texttt{note\_in}: \texttt{"000000000001"} y \texttt{"000000010000"}. Una vez registrados los eventos, se habilitó el modo de reproducción mediante \texttt{play\_en = 1} y se aplicó un pulso en \texttt{btn\_play\_stop}. \\
+
+Durante esta etapa se observó que la salida \texttt{note\_out} recuperara los vectores almacenados respetando el orden de grabación. Finalmente, se comprobó que, al concluir la reproducción, la salida regresara al estado de silencio (\texttt{"000000000000"}).
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{sim_bram_sequencer.png}
+    \caption{Simulación funcional de \texttt{bram\_sequencer}.}
+    \label{fig:placeholder}
+\end{figure}
+
+\subsubsection{Asignador de Polifonía (\texttt{voice\_allocator})}
+
+La simulación del módulo \texttt{voice\_allocator} permitió comprobar la distribución de las notas activas entre los tres canales disponibles. Para ello, se incrementó progresivamente el número de bits activos en \texttt{note\_vec}, comenzando con una nota y llegando hasta cuatro notas simultáneas. \\
+
+Se observó que la primera nota se asignara a \texttt{note\_v1}, la segunda a \texttt{note\_v2} y la tercera a \texttt{note\_v3}. Durante estas operaciones se comprobó que las asignaciones anteriores se conservaran mientras las teclas correspondientes permanecieran presionadas. \\
+
+Finalmente, al activar una cuarta nota simultánea, se verificó que el módulo mantuviera únicamente las tres voces disponibles, respetando así el límite de polifonía establecido para el sistema.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{sim_voice_allocator.png}
+    \caption{Simulación funcional de \texttt{voice\_allocator} }
+    \label{fig:placeholder}
+\end{figure}
+
+\subsubsection{Mezclador de Audio (\texttt{audio\_mixer})}
+
+Para verificar el comportamiento del mezclador se evaluaron diferentes combinaciones de las tres voces y la señal del metrónomo. Las pruebas se realizaron utilizando valores decimales sin signo, correspondientes al formato de 8 bits con punto medio en 128. \\
+
+En primer lugar, se comprobó la condición de reposo, asignando el valor 128 a todas las entradas. En este caso, la salida esperada fue de $mix\_audio = 128$. \\
+
+Posteriormente, se aplicaron valores intermedios de 150, 140 y 128 en las tres voces, respectivamente, y un valor de 138 en el metrónomo. Al centrar las señales respecto a 128, se obtiene:
+
+\[
+V_1 = 150-128=22 ,\quad V_2 = 140-128=12, \quad V_3 = 128-128=0
+\]
+
+El promedio de las tres voces es:
+
+\[
+V_{\text{prom}} =
+\frac{22+12+0}{3}
+= 11
+\]
+
+La contribución del metrónomo es:
+
+\[
+V_{\text{metro}} = 138-128=10
+\]
+
+Por lo tanto, la salida del mezclador corresponde a:
+
+\[
+mix\_audio = 128+11+10=149
+\]
+
+Finalmente, se probaron condiciones extremas para verificar el funcionamiento de la saturación digital. Al aplicar valores de 255 en las tres voces y 158 en el metrónomo, el resultado superó el límite máximo representable, por lo que la salida se limitó a 255. De manera equivalente, al aplicar valores de 0 en todas las entradas, el resultado se limitó al valor mínimo de 0. \\
+
+Con estas pruebas se comprobó que el mezclador mantuviera la señal dentro del intervalo válido de 8 bits, evitando desbordamientos en la salida.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{sim_audio_mixer.png}
+    \caption{Simulación funcional de \texttt{audio\_mixer} }
+    \label{fig:placeholder}
+\end{figure}
+
+\section{Implementación Física y Resultados Obtenidos}
+
+\subsection{Lista de Materiales}
+
+Para el montaje físico y la puesta en marcha del sintetizador se utilizaron los siguientes componentes:
+
+\begin{itemize}
+    \item \textbf{Tarjeta de desarrollo:} Tarjeta mínima con FPGA Altera Cyclone II (\texttt{EP2C5T144C8}) y oscilador de 50 MHz integrado.
+
+    \item \textbf{Programador:} Cable \textbf{USB-Blaster}, utilizado mediante la interfaz JTAG.
+
+    \item \textbf{Protoboards:} Dos protoboards estándar para la interfaz de usuario y una mini protoboard para la etapa de alimentación y audio.
+
+    \item \textbf{Interfaz de entrada:} 24 botones pulsadores (\textit{push buttons}) de cuatro pines: 12 para la octava cromática \texttt{Do4-Si4} y 12 para las funciones de control, modos, volumen, metrónomo, ADSR y reinicio.
+
+    \item \textbf{Indicadores visuales:} Un LED RGB de ánodo común para indicar el modo de operación de la FSM, un LED blanco (\texttt{note\_led}) y nueve LEDs adicionales para visualizar los estados y niveles de configuración de la envolvente ADSR, así como el funcionamiento del metrónomo. Se utilizaron resistencias limitadoras para proteger los indicadores.
+
+    \item \textbf{Etapa de filtrado RC:} Una resistencia de $1\,\text{k}\Omega$ y un capacitor de $100\,\text{nF}$.
+
+    \item \textbf{Etapa de potencia y audio:} Un módulo amplificador \textbf{PAM8403} con potenciómetro de ganancia, una bocina de $8\,\Omega$, un regulador lineal de voltaje \textbf{LM7805} y una batería de $9\,\text{V}$ con su respectivo broche conector.
+
+    \item \textbf{Conexiones y estructura:} Cables (\textit{jumpers} macho-macho y macho-hembra), además de una base rígida con etiquetas impresas para identificar el teclado musical y las funciones de control.
+\end{itemize}
+
+\subsection{Montaje Físico y Asignación de Pines}
+
+Después de verificar la compilación del proyecto y realizar las simulaciones funcionales de los módulos principales, se procedió a asignar las entradas y salidas físicas del diseño mediante la herramienta \textit{Pin Planner} para la FPGA \texttt{EP2C5T144C8}. La tabla completa con la asignación de pines se incluye en la sección de Anexos. \\
+
+El circuito se organizó de manera modular sobre una base rígida, utilizando tres protoboards cuyas líneas de tierra (\texttt{GND}) se interconectaron y compartieron una referencia común con la tarjeta FPGA. Esta conexión permite mantener una referencia eléctrica compartida entre las distintas etapas del sistema.
+
+\begin{enumerate}
+    \item \textbf{Protoboard 1 (Teclado musical)}
+    
+    Aloja los 12 botones correspondientes a las notas cromáticas, desde \texttt{Do4} hasta \texttt{Si4}, conectados mediante lógica activa en bajo. También incorpora el LED indicador de nota activa (\texttt{note\_led}). En la parte inferior se colocó una plantilla impresa del teclado para facilitar la interpretación musical.
+
+    \item \textbf{Protoboard 2 (Control y retroalimentación)}
+    
+    Integra los botones para el cambio de modo, grabación y reproducción, control de volumen, metrónomo y ajuste de los parámetros ADSR. También contiene el LED RGB que indica el estado de la FSM y los pares de LEDs binarios que permiten visualizar los niveles seleccionados de \textit{Attack}, \textit{Decay}, \textit{Sustain} y \textit{Release}, acompañados de una tabla impresa de referencia.
+
+    \item \textbf{Mini protoboard (Alimentación externa y etapa de audio)}
+    
+    Para evitar sobrecargar los reguladores de la tarjeta FPGA, el amplificador \textbf{PAM8403} se alimenta de manera independiente mediante una batería de $9\,\text{V}$ conectada a un regulador \textbf{LM7805}, que proporciona una fuente regulada de $5\,\text{V}$ para la etapa de audio. En esta misma protoboard se implementó el filtro pasa-bajas RC, encargado de acondicionar la señal PWM proveniente de la FPGA.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{imp_fisica_1.jpeg}
+        \caption{Vista general 1 del montaje completo del sintetizador.}
+        \label{fig:montaje_1}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{imp_fisica_2.jpeg}
+        \caption{Vista general 2 del montaje completo del sintetizador.}
+        \label{fig:montaje_2}
+    \end{minipage}
+\end{figure}
+
+\subsection{Etapa de Filtrado RC y Salida de Audio}
+
+Debido a que el módulo \texttt{pwm\_dac} entrega una señal digital pulsada de un bit, con una frecuencia portadora aproximada de $195.3\,\text{kHz}$, es necesario recuperar su valor promedio antes de enviarla a la etapa de amplificación. Para ello se implementó un filtro pasa-bajas RC pasivo de primer orden, formado por una resistencia de $1\,\text{k}\Omega$ y un capacitor de $100\,\text{nF}$.
+
+La frecuencia de corte del filtro se calcula mediante la siguiente expresión:
+
+\[
+f_c = \frac{1}{2\pi RC}
+\]
+
+Sustituyendo los valores de los componentes:
+
+\[
+f_c = \frac{1}{2\pi (1\,\text{k}\Omega)(100\,\text{nF})}
+\approx 1.59\,\text{kHz}
+\]
+
+Este filtro permite atenuar la componente de alta frecuencia asociada a la portadora PWM y obtener una señal más adecuada para la etapa de amplificación. Posteriormente, la señal acondicionada se conecta a la entrada del amplificador \textbf{PAM8403}, encargado de proporcionar la potencia necesaria para excitar la bocina de $8\,\Omega$.
+
+\begin{figure}[H]
+    \centering
+    \begin{circuitikz}[american, scale=1.0]
+        % Entrada PWM desde FPGA
+        \draw (0,2) node[left] {\texttt{pwm\_out} (FPGA)} to[short, o-] (0.8,2)
+              to[R, l=$1\,\text{k}\Omega$] (3.2,2)
+              to[short, -*] (3.5,2) -- (4.8,2);
+
+        % Capacitor a tierra
+        \draw (3.5,2) to[C, l=$100\,\text{nF}$] (3.5,0) node[ground]{};
+
+        % Bloque PAM8403
+        \draw (4.8,1.2) rectangle (7.4,2.8);
+        \node[align=center] at (6.1,2.0) {\small Amplificador\\ \small \textbf{PAM8403}};
+
+        % Alimentación externa
+        \draw (6.1,3.5) node[above] {\small $+5\,\text{V}$ (LM7805 + batería de $9\,\text{V}$)} -- (6.1,2.8);
+        \draw (6.1,1.2) -- (6.1,0.5) node[ground]{};
+
+        % Salida a bocina
+        \draw (7.4,2.2) -- (8.5,2.2) to[loudspeaker] (8.5,1.0) -- (7.4,1.0);
+        \node[right] at (9.1,1.6) {\small Bocina $8\,\Omega$};
+    \end{circuitikz}
+    \caption{Etapa de acondicionamiento de audio mediante filtro pasa-bajas RC y amplificador PAM8403.}
+    \label{fig:circuito_rc}
+\end{figure}
+
+\subsection{Resultados Obtenidos}
+
+Después de programar la FPGA mediante el USB-Blaster, se comprobó el funcionamiento de las principales funciones del sintetizador. Se verificó la generación de las 12 notas de la octava cromática y la reproducción de acordes de hasta tres voces. También respondieron correctamente los controles de modo, volumen, ADSR y metrónomo, junto con sus respectivos indicadores visuales. \\
+
+Asimismo, se comprobó la grabación y reproducción de melodías y silencios mediante el módulo \texttt{bram\_sequencer}, respetando la duración de cada evento y el límite de 64 registros. Como evidencia se incluye en los Anexos un video demostrativo de una versión monofónica anterior del sistema. La presentación presencial incluirá el prototipo final con polifonía de tres voces y las funciones implementadas.
+
+\section{Limitaciones Conocidas y Trabajo Futuro}
+
+\subsection{Limitaciones Conocidas}
+
+Durante las pruebas finales se identificó cierta distorsión en la salida de audio, principalmente al reproducir acordes de varias voces. Esta situación podría estar relacionada con la bocina, el amplificador, el filtro RC o las conexiones físicas del montaje. Aunque no se determinó una causa específica, la polifonía presenta un funcionamiento aceptable cuando se utilizan niveles de volumen bajos. \\
+
+Por otra parte, el secuenciador almacena únicamente las notas y sus duraciones, por lo que el metrónomo no queda registrado durante la grabación. También se mantuvo únicamente la forma de onda senoidal en el módulo \texttt{dds\_generator}, sin implementar un selector físico. Finalmente, las secuencias almacenadas en la memoria BRAM se pierden al desconectar la alimentación y están limitadas a 64 eventos.
+
+\subsection{Trabajo Futuro}
+
+Como mejoras futuras se propone optimizar la etapa de audio mediante un filtro de mayor orden o un convertidor digital-analógico dedicado, así como mejorar las conexiones y los componentes utilizados para reducir la distorsión. También se contempla incorporar un selector de formas de onda y recuperar la implementación del efecto de vibrato mediante un oscilador de baja frecuencia (LFO). \\
+
+Finalmente, se podría ampliar el teclado a más octavas, aumentar el número de voces simultáneas e incorporar una memoria no volátil externa, como una EEPROM o una tarjeta SD, para conservar las secuencias grabadas incluso después de apagar el sistema.
+
+\section{Conclusiones}
+
+El desarrollo e implementación de este sintetizador musical digital representó un reto técnico y práctico, tanto en hardware como en software. Durante el proyecto fue necesario sustituir la tarjeta FPGA Cyclone IV contemplada inicialmente por una Cyclone II (\texttt{EP2C5T144C8}), lo que implicó adaptar el diseño y trabajar con Quartus II 13.0sp1. También se presentaron dificultades relacionadas con la lógica negativa de algunos componentes, falsos contactos en las protoboards y ajustes en la máquina de estados principal para mejorar la interacción entre los modos de grabación y reproducción. Mediante pruebas modulares, simulaciones y depuración física fue posible integrar los distintos bloques y obtener un sistema funcional. \\
+
+En lo personal, el proyecto fue una experiencia entretenida y formativa, ya que permitió aplicar de manera práctica los conocimientos adquiridos en la asignatura de Diseño Digital VLSI. Se trabajó con máquinas de estados de Moore, divisores de frecuencia, síntesis digital directa (DDS), memoria Block RAM y modulación por ancho de pulso (PWM), entre otros conceptos. Se cumplieron los objetivos principales y se logró incorporar polifonía de hasta tres voces. Además, la arquitectura modular desarrollada constituye una base para futuras mejoras, como ampliar el teclado, incorporar nuevas formas de onda y optimizar la calidad de la salida de audio.
+
+\section{Referencias}
+
+\begin{enumerate}
+    \item Altera Corporation. \textit{Quartus II Web Edition v13.0sp1}. Software de síntesis, implementación y programación de dispositivos FPGA. Disponible en: \url{https://www.altera.com/downloads/fpga-development-tools/quartus-ii-web-edition-design-software-version-13-0sp1-linux}.
+
+    \item Šusta, R. \textit{Simulace v Quartus II 13.0sp1}. Guía de simulación funcional con University Program VWF y Quartus II Simulator, ČVUT-FEL v Praze, 2013.
+
+    \item Universidad Autónoma Metropolitana, Unidad Azcapotzalco. \textit{Manual de Quartus II}. Disponible en: \url{https://zeus.azc.uam.mx/DocumentosPaginaElectronica/files/PDFs/Quartus_II_Manual.pdf}.
+
+    \item Op den Brouw, J. \textit{Digitale Systemen -- Quartus II 13.0sp1, VHDL and State Machine Tutorials}. Disponible en: \url{https://ds.opdenbrouw.nl/quartus.html}.
+
+    \item Vintage Bits. \textit{Getting Started with FPGAs and CPLDs -- EP2C5 Cyclone II Mini Board and Quartus II 13.0sp1}. Disponible en: \url{https://avitech.com.au/?page_id=3195}.
+
+    \item Analog Devices. \textit{MT-085: Fundamentals of Direct Digital Synthesis (DDS)}. Tutorial técnico sobre el funcionamiento de la síntesis digital directa, el acumulador de fase, la palabra de sintonización y la conversión de fase a amplitud. Disponible en: \url{https://www.analog.com/media/en/training-seminars/tutorials/MT-085.pdf}.
+
+    \item University of California, Irvine. \textit{ADSR Amplitude Envelope}. Material educativo sobre las etapas Attack, Decay, Sustain y Release y su aplicación al control de amplitud en síntesis sonora. Disponible en: \url{https://music.arts.uci.edu/dobrian/maxcookbook/adsr-amplitude-envelope}.
+\end{enumerate}
+
+\section*{Uso de inteligencia artificial generativa}
+
+Durante el desarrollo del proyecto se utilizaron ChatGPT y NotebookLM de Google como apoyo complementario para la generación de ideas, la consulta de errores de compilación en VHDL y la orientación en algunos aspectos de la implementación física del circuito. También se emplearon para apoyar la elaboración y organización de algunos diagramas incluidos en este documento. Las decisiones de diseño, integración, pruebas y validación del funcionamiento del sistema fueron realizadas por el autor de este documento.
+
+\section{Anexos}
+
+\begin{itemize}
+    \item \textbf{Anexo A -- Repositorio del proyecto en GitHub:} Contiene el código fuente en VHDL (\texttt{src/}), los proyectos de Quartus II 13.0sp1 (\texttt{quartus/}), las simulaciones (\texttt{simulaciones/}), los diagramas de bloques y máquinas de estados (\texttt{diagramas/}), así como el historial de desarrollo del proyecto.
+    
+    \url{https://github.com/Crobvv/Proyecto_final_VLSI.git}
+
+    \item \textbf{Anexo B -- Asignación de pines y hojas de datos:} La tabla de conexiones físicas hacia la FPGA Altera Cyclone II (\texttt{EP2C5T144C8}) se encuentra en el archivo \texttt{Pin\_Planner\_CycloneII\_Sintetizador.xlsx}, dentro de la carpeta \texttt{docs/anexos/} del repositorio. En esta misma ubicación se incluye la documentación técnica de la FPGA y del amplificador PAM8403.
+    
+    \url{https://github.com/Crobvv/Proyecto_final_VLSI/tree/main/docs/anexos}
+
+    \item \textbf{Anexo C -- Video demostrativo:} Se incluye una liga a un video de demostración del funcionamiento del prototipo en hardware. El video corresponde a una etapa anterior de integración y muestra la configuración monofónica. La versión final, con polifonía de tres voces y las funciones adicionales implementadas, se presentará presencialmente.
+
+
+    \url{https://youtu.be/oYxjVcUxwpw}
+\end{itemize}
+
+
+\end{document}
