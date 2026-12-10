@@ -131,4 +131,10 @@ begin
 
 	wave_out <= std_logic_vector(to_unsigned(SINE_ROM(phase_msb), 8));
 
+	-- 3B. Opción alternativa: Onda Triangular continua (0 a 255)
+	-- (Descomenta estas 3 líneas para probarla)
+-- wave_out <= std_logic_vector(to_unsigned(128, 8)) when freq_word = 0 else
+--             std_logic_vector(phase_acc(30 downto 23)) when phase_acc(31) = '0' else
+--             std_logic_vector(not phase_acc(30 downto 23));
+
 end Behavioral;

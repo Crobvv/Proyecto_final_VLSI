@@ -109,7 +109,7 @@ begin
 				output_sample := scaled_sample + to_signed(128, 9);
 
 				base_audio <= std_logic_vector(output_sample(7 downto 0));
-
+				
 			end if;
 		end if;
 	end process;

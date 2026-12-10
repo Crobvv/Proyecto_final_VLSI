@@ -148,6 +148,8 @@ Proyecto_final_VLSI/
 
 │   ├── bloques_monofonico.jpg
 
+│   ├── bloques_primer_avance.png
+
 │   └── bloques_polifonico.png
 
 ├── src/                            # Código VHDL final de todos los módulos
