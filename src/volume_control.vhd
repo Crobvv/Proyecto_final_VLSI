@@ -37,7 +37,7 @@ architecture Behavioral of volume_control is
     signal mute_reg : std_logic := '0';
 
     -- Producto del escalado (8 bits audio * 8 bits factor = 16 bits)
-    signal scaled_audio : unsigned(15 downto 0) := (others => '0');
+    signal scaled_audio : signed(17 downto 0) := (others => '0');
 
     signal vol_factor : unsigned(7 downto 0) := to_unsigned(255, 8);
 
@@ -89,17 +89,44 @@ begin
         end case;
     end process;
 
-    -- 3. Aplicación del escalado de volumen o silencio total
-    process(clk)
-    begin
-        if rising_edge(clk) then
-            if mute_reg = '1' then
-                base_audio <= (others => '0'); -- Mute activo
-            else
-                scaled_audio <= unsigned(mix_audio) * vol_factor;
-                base_audio <= std_logic_vector(scaled_audio(15 downto 8));
-            end if;
-        end if;
-    end process;
+    -- 3. Aplicación del volumen maestro centrado en 128
+	 process(clk)
+		  variable centered_audio : signed(8 downto 0);
+		  variable factor_signed   : signed(8 downto 0);
+		  variable scaled_sample   : signed(8 downto 0);
+		  variable output_sample   : signed(8 downto 0);
+	 begin
+		  if rising_edge(clk) then
+ 
+			   if mute_reg = '1' then
+
+					 -- Silencio digital
+					 base_audio <= std_logic_vector(to_unsigned(128, 8));
+
+			   else
+
+					 -- Centrar la señal mezclada
+					 centered_audio :=
+						  signed('0' & mix_audio) - to_signed(128, 9);
+
+					 factor_signed :=
+						  signed('0' & std_logic_vector(vol_factor));
+
+					 -- Escalar la amplitud
+					 scaled_audio <= centered_audio * factor_signed;
+
+					 scaled_sample :=
+						  resize(shift_right(scaled_audio, 8), 9);
+
+					 -- Regresar al punto medio
+					 output_sample := scaled_sample + to_signed(128, 9);
+
+					 base_audio <= std_logic_vector(
+						  resize(unsigned(output_sample), 8)
+					 );
+
+			   end if;
+		  end if;
+	 end process;
 
 end Behavioral;

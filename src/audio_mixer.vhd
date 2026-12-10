@@ -28,30 +28,49 @@ entity audio_mixer is
 end audio_mixer;
 
 architecture Behavioral of audio_mixer is
-
-    -- Registro intermedio de 9 bits para detectar desbordamiento en la suma
-    signal sum_temp : unsigned(8 downto 0) := (others => '0');
-
 begin
 
     process(clk, rst)
+        variable adsr_centered  : signed(8 downto 0);
+        variable metro_centered : signed(8 downto 0);
+        variable sum_audio      : signed(9 downto 0);
+        variable clipped_audio : signed(9 downto 0);
+        variable output_audio  : integer;
     begin
         if rst = '0' then
-            sum_temp  <= (others => '0');
-            mix_audio <= (others => '0');
+            mix_audio <= std_logic_vector(to_unsigned(128, 8));
 
         elsif rising_edge(clk) then
 
-            -- Suma de 9 bits para prevenir desbordamientos aritméticos
-            sum_temp <= resize(unsigned(adsr_audio), 9) +
-                        resize(unsigned(metro_audio), 9);
+            -- Centrar ambas señales alrededor de cero
+            adsr_centered :=
+                signed('0' & adsr_audio) - to_signed(128, 9);
 
-            -- Control de saturación digital a 8 bits
-            if sum_temp > 255 then
-                mix_audio <= std_logic_vector(to_unsigned(255, 8)); -- Recorte a amplitud máxima (Saturación)
+            metro_centered :=
+                signed('0' & metro_audio) - to_signed(128, 9);
+
+            -- Sumar las señales
+            sum_audio :=
+                resize(adsr_centered, 10) +
+                resize(metro_centered, 10);
+
+            -- Saturación para evitar desbordamiento
+            if sum_audio > to_signed(127, 10) then
+                clipped_audio := to_signed(127, 10);
+
+            elsif sum_audio < to_signed(-128, 10) then
+                clipped_audio := to_signed(-128, 10);
+
             else
-                mix_audio <= std_logic_vector(sum_temp(7 downto 0));
+                clipped_audio := sum_audio;
             end if;
+
+            -- Regresar al formato offset-binary
+            output_audio := to_integer(clipped_audio) + 128;
+
+            mix_audio <= std_logic_vector(
+                to_unsigned(output_audio, 8)
+            );
 
         end if;
     end process;

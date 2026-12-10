@@ -155,14 +155,14 @@ begin
                 metro_led <= '1';
 
                 if tone_sig = '1' then
-                    metro_audio <= std_logic_vector(to_unsigned(180, 8));
+                    metro_audio <= std_logic_vector(to_unsigned(158, 8)); --180, 8
                 else
-                    metro_audio <= std_logic_vector(to_unsigned(76, 8));
+                    metro_audio <= std_logic_vector(to_unsigned(98, 8)); --76, 8
                 end if;
 
             else
                 metro_led <= '0';
-                metro_audio <= (others => '0');
+                metro_audio <= std_logic_vector(to_unsigned(128, 8));
             end if;
         end if;
     end process;

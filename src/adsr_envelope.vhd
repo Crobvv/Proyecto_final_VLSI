@@ -65,7 +65,7 @@ architecture Behavioral of adsr_envelope is
     signal tick_env      : std_logic := '0';
 
     signal key_pressed : std_logic;
-    signal mult_result : unsigned(15 downto 0) := (others => '0');
+    signal mult_result : signed(17 downto 0) := (others => '0');
 
 begin
     
@@ -222,14 +222,37 @@ begin
         end if;
     end process;
 
-    -- 5. Multiplicador de Amplitud Digital
-    process(clk)
-    begin
-        if rising_edge(clk) then
-            mult_result <= unsigned(wave_in) * gain;
-        end if;
-    end process;
+    -- 5. Multiplicador de amplitud digital centrado en 128
+	 process(clk)
+		  variable wave_centered : signed(8 downto 0);
+		  variable gain_signed   : signed(8 downto 0);
+		  variable product       : integer;
+	 begin
+		  if rising_edge(clk) then
 
-    adsr_audio <= std_logic_vector(mult_result(15 downto 8));
+			   -- Convertir la señal offset-binary a una señal centrada en cero
+			   wave_centered := signed('0' & wave_in) - to_signed(128, 9);
+
+			   -- Convertir la ganancia a formato signed
+			   gain_signed := signed('0' & std_logic_vector(gain));
+
+			   -- Aplicar la envolvente
+			   product := to_integer(wave_centered) * to_integer(gain_signed);
+
+				mult_result <= to_signed(product, 18);
+
+		  end if;
+	 end process;
+
+	 -- Recuperar la amplitud y volver a centrarla en 128
+	 process(mult_result)
+		  variable scaled_sample : signed(8 downto 0);
+		  variable output_sample : signed(8 downto 0);
+	 begin
+		  scaled_sample := resize(shift_right(mult_result, 8), 9);
+		  output_sample := scaled_sample + to_signed(128, 9);
+
+		  adsr_audio <= std_logic_vector(resize(unsigned(output_sample), 8));
+	 end process;
 
 end Behavioral;
