@@ -1,9 +1,11 @@
 # Sintetizador musical digital implementado FPGA (VHDL)
 
 **Universidad Nacional Autónoma de México (UNAM)** 
+
 **Facultad de Ingeniería**
 
 **Diseño Digital VLSI:** Proyecto Final
+
 **Grupo:** 01
 
 **Alumno:** Vázquez Villegas Carlos Roberto
@@ -91,7 +93,8 @@ incorpora un margen de amplitud (headroom) y saturación digital para controlar 
 
 * **Hardware:** Tarjeta EP2C5T144C8 con reloj de 50 MHz, botones físicos, filtro RC (1 kΩ / 100 nF), amplificador PAM8403 y bocina de 8 Ω.
 
-**Asignación de pines:** Se encuentra en los archivos .qsf de cada proyecto y en el documento docs/anexos/Pin_Planner_CycloneII_Sintetizador.xlsx.
+**Asignación de pines:** Dado que todos los proyectos tienen la misma asignación de pines, el archivo general .qsf se encuentra detallado
+en el documento docs/anexos/Pin_Planner_CycloneII_Sintetizador.xlsx.
 
 **Simulaciones:** Se realizaron por módulos utilizando University Program VWF y Quartus II Simulator.
 
@@ -122,23 +125,43 @@ La estructura general es la siguiente:
 
 Proyecto_final_VLSI/
 ├── README.md
+
 ├── docs/
+
 │   ├── Primer_avance_DDVLSI.pdf
+
 │   ├── Reporte_Final_Sintetizador.pdf
+
 │   ├── notas_quartus_13.md
+
 │   ├── anexos/
+
 │   │   └── Pin_Planner_CycloneII_Sintetizador.xlsx
+
 │   └── presentacion/
+
 ├── diagramas/
+
 │   ├── fsm_primer_avance.png
+
 │   ├── fsm_final.png
+
 │   ├── bloques_monofonico.jpg
+
 │   └── bloques_polifonico.png
+
 ├── src/                            # Código VHDL final de todos los módulos
+
 ├── quartus/
+
 │   ├── prototipo_v1/               # Primer prototipo de entidades/esquemático (.qar)
+
 │   ├── sintetizador_monofonico/    # Proyecto completo base (descomprimido + respaldo)
+
 │   └── sintetizador_polifonico/    # Proyecto final con polifonía de 3 voces
+
 └── simulaciones/
+
     ├── proyecto_vwf/               # Proyecto de pruebas y archivos .vwf
+    
     └── capturas/                   # Gráficas temporales obtenidas por cada módulo simulado
