@@ -1,0 +1,416 @@
+\documentclass[12pt, a4paper]{article} 
+
+% --- PAQUETES DE CONFIGURACIÓN BÁSICA --- 
+\usepackage[utf8]{inputenc} 
+\usepackage[spanish, es-tabla]{babel} % Idioma español y etiquetas 
+\usepackage[margin=2.5cm]{geometry} % Márgenes de página 
+\usepackage{graphicx} % Inclusión de imágenes/logos 
+\usepackage{amsmath, amssymb} % Símbolos matemáticos 
+\usepackage{array, booktabs} % Tablas de alta calidad  
+\usepackage{xcolor} % Manejo de colores 
+\usepackage{listings} % Formato para código fuente (C/Flex)
+\usepackage{microtype} % Mejora tipográfica 
+\usepackage{hyperref} % Hipervínculos e índice interactivo 
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{fancyhdr} %--- PAQUETES PARA ENCABEZADOS Y PIES DE PÁGINA 
+
+\usepackage{tikz}
+\usetikzlibrary{automata, positioning, arrows.meta}
+
+% --- CONFIGURACIÓN DE ENCABEZADOS Y PIE DE PÁGINA --- 
+\pagestyle{fancy}
+\fancyhf{} % Limpia encabezados y pies predeterminados
+\setlength{\headheight}{15pt} 
+\fancyhead[L]{Diseño Digital VLSI - Primer avance} % Extremo izquierdo del encabezado
+\fancyhead[R]{Semestre 2027-1} % Extremo derecho del encabezado
+\fancyfoot[C]{\thepage} % Número de página en el centro del pie
+
+% --- CONFIGURACIÓN DE HIPERVÍNCULOS Y COLORES --- 
+\hypersetup{
+    colorlinks=true, 
+    linkcolor=black!80!black, 
+    urlcolor=black!80!black, 
+    pdftitle={Primer avance - Diseño Digital VLSI}, 
+    pdfauthor={Carlos Roberto Vázquez Villegas} 
+} 
+
+% --- CONFIGURACIÓN PARA MOSTRAR CÓDIGO FUENTE (C/Flex) ---
+\definecolor{codegreen}{rgb}{0,0.6,0} \definecolor{codegray}{rgb}{0.5,0.5,0.5} \definecolor{codepurple}{rgb}{0.58,0,0.82} \definecolor{backcolour}{rgb}{0.96,0.96,0.96} 
+
+\lstdefinestyle{estiloCodigo}{ backgroundcolor=\color{backcolour}, commentstyle=\color{codegreen}, keywordstyle=\color{magenta}, numberstyle=\tiny\color{codegray}, stringstyle=\color{codepurple}, basicstyle=\ttfamily\small, 
+breakatwhitespace=false, 
+breaklines=true, 
+captionpos=b, 
+keepspaces=true, 
+numbers=left, 
+numbersep=5pt, 
+showspaces=false, 
+showstringspaces=false, 
+showtabs=false, 
+tabsize=2 
+} 
+
+\lstset{style=estiloCodigo} 
+
+\providecommand{\pico}[1]{\ensuremath{\langle\text{#1}\rangle}}
+
+\begin{document}
+\pagenumbering{roman} % Numeración romana para el índice
+\tableofcontents
+\newpage
+
+\pagenumbering{arabic}
+
+\section{Introducción y Objetivo del Proyecto}
+\subsection{Objetivo}
+
+Diseñar e implementar un sintetizador musical digital sobre una FPGA, capaz de interpretar, grabar y reproducir secuencias musicales mediante una arquitectura modular basada en técnicas de síntesis digital, control de envolvente, temporización y generación de audio.
+
+\subsection{Introducción}
+
+Un sintetizador digital es un sistema electrónico capaz de generar y modificar señales de audio mediante técnicas de procesamiento digital. En este proyecto se desarrollará un sintetizador musical utilizando una FPGA como elemento principal de procesamiento y control. \\
+
+A diferencia de implementar únicamente un generador de tonos, el sistema deberá integrar diferentes bloques digitales encargados de la generación de las notas musicales, modificación de sus características, interacción con el usuario, almacenamiento de secuencias y reproducción automática. \\
+
+Para este primer avance se presentan los planteamientos iniciales correspondientes a la arquitectura general del sistema, el diseño de la máquina de estados principal, así como el diseño modular de los bloques fundamentales de control y síntesis de audio. \\
+
+\textbf{Nota:} : El presente documento constituye un planteamiento inicial de la arquitectura del sistema. Es importante destacar que, en entregas posteriores, algunos aspectos de diseño, distribución modular y la implementación física podrían ser modificados.
+
+\section{Especificaciones del Sistema y Alcance}
+\subsection{Especificaciones Base del Sistema}
+
+A partir de los requerimientos funcionales del proyecto, las especificaciones base del sintetizador y sus decisiones de diseño en hardware se concretan en los siguientes 11 puntos:
+
+\begin{enumerate}
+    \item \textbf{Plataforma de desarrollo y arquitectura:} \newline
+    La arquitectura principal del sintetizador se implementa en hardware mediante el lenguaje VHDL sobre la tarjeta de desarrollo con la \texttt{FPGA Cyclone IV (EP4CE6E22C8N)}, organizando el sistema bajo una estructura totalmente modular.
+
+    \item \textbf{Interfaz musical:} \\
+    Lectura e interpretación de al menos 2 octavas cromáticas completas (24 notas musicales) y controles de configuración mediante la integración de dos teclados matriciales físicos de $4\times 4$ más un teclado matricial de $1\times 4$.
+
+    \begin{figure} [H]
+        \centering
+        \includegraphics[width=0.65\linewidth]{Captura de pantalla 2026-11-18 150439.png}
+        \caption{Distribución de las teclas para los teclados matriciales físicos.}
+        \label{fig:placeholder}
+    \end{figure}
+
+    \item \textbf{Generación de notas mediante DDS:} \\
+   Generación de frecuencias basada en la arquitectura de Síntesis Digital Directa (DDS) utilizando acumuladores de fase, lo que permite el cambio instantáneo de nota en tiempo de ejecución sin reprogramar la FPGA.
+
+    \item \textbf{Formas de onda:} \\
+    Selección en tiempo de operación entre dos formas de onda fundamentales: cuadrada y triangular.
+
+    \item \textbf{Envolvente ADSR:} \\
+    Control de amplitud temporal mediante un módulo ADSR configurable en tiempo real, proporcionando 4 configuraciones seleccionables cíclicamente por pulsación para Attack, 4 para Decay, 4 niveles para Sustain y 4 para Release.
+
+    \item \textbf{Control del volumen:} \\
+    Escalado digital de volumen independiente de la envolvente ADSR, ofreciendo 4 niveles de volumen maestro más una condición de silencio (mute).
+
+    \item \textbf{Modos de operación:} \\
+    Gestión centralizada por una Máquina de Estados Finitos (FSM) que controla los 4 modos requeridos:
+    \begin{itemize}
+        \item Interpretación (ejecución libre)
+        \item Grabación (registro de secuencias)
+        \item Reproducción (ejecución automática)
+        \item Configuración (ajuste de parámetros)
+    \end{itemize}
+
+    \item \textbf{Secuenciador musical:} \\
+    Almacenamiento de hasta 64 eventos musicales (nota o silencio junto con su información temporal) en memoria Block RAM (BRAM) interna de la FPGA, permitiendo iniciar, finalizar y detener la grabación/reproducción. Al finalizar una secuencia, el sistema regresa automáticamente a un estado de espera.
+
+    \item \textbf{Metrónomo:} \\
+    Módulo digital independiente del generador principal de notas, con control de activación, 4 valores de tempo configurables y una señal audible distinguible para acompañar los modos de Interpretación y Grabación.
+
+    \item \textbf{Interfaz de usuario:} \\
+    Controles físicos (botones de función) e indicadores visuales (LEDs) que permiten operar el sintetizador e identificar claramente el estado de funcionamiento y sus parámetros.
+
+    \item \textbf{Salida de audio:} \\
+    Generación de audio digital mediante modulación por ancho de pulso (PWM) en la FPGA, enviada a una etapa externa de filtrado pasabajas RC, módulo amplificador de potencia PAM8403 y una bocina de 8 $\Omega$.
+    
+\end{enumerate}
+
+\subsection{Características de nivel}
+
+Para ampliar la capacidad expresiva y el alcance del proyecto, se buscará integran las siguientes características:
+\begin{itemize}
+    \item \textbf{Polifonía de 3 voces:} Capacidad de sintetizar hasta 3 notas simultáneas mediante la instanciación en paralelo de 3 generadores DDS, 3 envolventes ADSR y un bloque sumador digital.
+    \item \textbf{Procesamiento de efectos digitales de audio:} Implementación del efecto digital de vibrato a través de un oscilador de baja frecuencia (LFO) que modula la frecuencia de las notas generadas.
+\end{itemize}
+
+\subsection{Estrategia de Implementación Incremental}
+
+El desarrollo e integración de los módulos en VHDL se divide en dos fases:
+\begin{itemize}
+    \item \textbf{Fase 1 (Sistema Monofónico Base):} Implementación y verificación del canal único de audio, abarcando la lectura del teclado, el generador DDS monofónico, la envolvente ADSR, la salida PWM y la FSM principal de control.
+    \item \textbf{Fase 2 (Integración Avanzada):} Escalado del diseño para incorporar la polifonía de 3 voces y el efecto de vibrato (LFO).
+\end{itemize}
+
+\section{Arquitectura General y FSM Principal}
+
+\subsection{Máquina de Estados Finitos (FSM) de Control}
+
+\subsubsection{Propósito y Justificación de la FSM tipo Moore}
+La unidad central de control (\texttt{main\_fsm}) se implementa como una \textbf{Máquina de Estados de Moore}.  En esta arquitectura, las salidas lógicas dependen exclusivamente del estado presente almacenado en los registros (flip-flops) y no de las variaciones inmediatas de las entradas, lo que garantiza una decodificación limpia y síncrona únicamente en los flancos ascendentes del reloj principal de 50 MHz. \\
+
+Asimismo, esta estructura proporciona inmunidad ante glitches y rebotes mecánicos provenientes de los pulsadores asíncronos. A diferencia de una máquina tipo Mealy que podría propagar ruido directamente hacia los buses de control, la FSM de Moore aísla completamente los módulos lógicos (DDS, BRAM, ADSR) de fluctuaciones aleatorias en las entradas.
+
+\subsubsection{Definición de Estados y Salidas de Control}
+
+El sistema administra 4 estados ($S_0$ a $S_3$). Las salidas de control generadas por la FSM hacia los demás módulos son:
+\begin{itemize}
+    \item \texttt{rec}: Habilita la captura y escritura de eventos en la Block RAM (1 bit).
+    \item \texttt{play}: Habilita la lectura secuencial de la memoria Block RAM (1 bit).
+    \item \texttt{cfg}: Habilita la decodificación de los botones para modificar los registros de volumen, ADSR, forma de onda y tempo (1 bit).
+    \item \texttt{sel}: Controla el multiplexor principal (\texttt{sel\_mux}) para seleccionar la fuente de datos hacia el generador DDS ($0 = \text{teclado matricial en vivo}$, $1 = \text{eventos leídos de BRAM}$) (1 bit).
+\end{itemize}
+
+\subsubsection*{Resumen de estados y salidas asociadas}
+\begin{itemize}
+    \item \textbf{$S_0$ Modo Interpretación (\texttt{rec=0, play=0, cfg=0, sel=0}):} Ejecución libre en vivo desde el teclado matricial.
+    \item \textbf{$S_1$ Modo Grabación (\texttt{rec=1, play=0, cfg=0, sel=0}):} Ejecución libre en vivo con captura activa de eventos en la Block RAM.
+    \item \textbf{$S_2$ Modo Reproducción (\texttt{rec=0, play=1, cfg=0, sel=1}):} Inhabilitación del teclado manual; el DDS recibe las notas guardadas desde la Block RAM.
+    \item \textbf{$S_3$ Modo Configuración (\texttt{rec=0, play=0, cfg=1, sel=0}):} Permite la ejecución de notas en vivo mientras la modificación de los registros de parámetros.
+\end{itemize}
+
+\subsubsection{Lógica de Operación y Control de Transiciones}
+La navegación entre estados y el enrutamiento de señales responden a las siguientes reglas de transición:
+
+\begin{enumerate}
+    \item \textbf{Conmutación Secuencial Cíclica (\texttt{btn\_mode}):} Cada pulso filtrado del botón \texttt{Mode} avanza al siguiente estado en orden lineal ($S_0 \rightarrow S_1 \rightarrow S_2 \rightarrow S_3 \rightarrow S_0$). Durante $S_0, S_1$ y $S_3$, el multiplexor se mantiene en \texttt{sel = 0}, enviando las notas del teclado matricial directamente al generador DDS.
+    \item \textbf{Selección de Fuente en Reproducción (\texttt{sel = 1}):} Al ingresar a $S_2$, la FSM conmuta a \texttt{sel = 1}, desconectando la entrada manual e introduciendo la secuencia almacenada en BRAM directamente hacia el acumulador DDS.
+    \item \textbf{Interrupciones Directas y Banderas del Sistema:} Presionar \texttt{Play/Stop} en $S_0$ pasa directamente a $S_2$. Estando en $S_1$ o $S_2$, la activación del botón \texttt{Play/Stop} o de banderas lógicas (\texttt{ram\_full} al completar los 64 eventos, o \texttt{end\_seq} al concluir la melodía) interrumpe la tarea y retorna de forma automática a $S_0$, restaurando el multiplexor a \texttt{sel = 0}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[->, >=Stealth, node distance=5cm, auto, semithick, 
+                      every state/.style={minimum size=2.2cm, align=center}]
+                      
+    % Estados con salidas de Moore dentro del nodo (sin nombres descriptivos de texto)
+    \node[state, initial] (S0) {$S_0$ \\ \tiny \textsf{rec=0, play=0} \\ \tiny \textsf{cfg=0, sel=0}};
+    \node[state] (S1) [right=of S0] {$S_1$ \\ \tiny \textsf{rec=1, play=0} \\ \tiny \textsf{cfg=0, sel=0}};
+    \node[state] (S2) [below=of S1] {$S_2$ \\ \tiny \textsf{rec=0, play=1} \\ \tiny \textsf{cfg=0, sel=1}};
+    \node[state] (S3) [below=of S0] {$S_3$ \\ \tiny \textsf{rec=0, play=0} \\ \tiny \textsf{cfg=1, sel=0}};
+
+    % Transiciones entre estados (condiciones de entrada en los arcos)
+    \path 
+      (S0) edge[bend left=15] node[above] {\small btn\_mode} (S1)
+           edge[bend left=10] node[above right, xshift=-8pt, yshift=-6pt] {\small btn\_play\_stop} (S2)
+      (S1) edge[bend left=15] node[right] {\small btn\_mode} (S2)
+           edge[bend left=15] node[below left, xshift=55pt, yshift=4pt] {\small btn\_play\_stop / ram\_full} (S0)
+      (S2) edge[bend left=15] node[below] {\small btn\_mode} (S3)
+           edge[bend left=10] node[above left, yshift=-20pt] {\small btn\_play\_stop / end\_seq} (S0)
+      (S3) edge[bend left=15] node[left] {\small btn\_mode} (S0);
+  \end{tikzpicture}
+  \caption{Diagrama de estados de la FSM de Control tipo Moore.}
+  \label{fig:fsm_moore}
+\end{figure}
+
+\subsection{Diagrama de Bloques General (Fase Base)}
+La organización conceptual del flujo principal de audio para el sistema se fundamenta en la siguiente secuencia de procesamiento:
+
+\begin{equation}
+\begin{aligned}
+    \text{Generador DDS} &\rightarrow \text{Generador de forma de onda}
+    \rightarrow \text{Envolvente ADSR} \\
+    &\rightarrow \text{Control de volumen}
+    \rightarrow \text{Generación de salida digital} \\
+    &\rightarrow \text{Amplificación y bocina}
+\end{aligned}
+\end{equation}
+
+El flujo operativo dentro de la FPGA se coordina síncronamente mediante el reloj principal de 50~MHz de la tarjeta Cyclone IV. El proceso inicia en la interfaz de usuario, donde el escaneo del teclado matricial e filtrado digital (\texttt{debouncer\_scanner}) detecta las teclas presionadas y genera una bandera de evento junto con el código de nota correspondiente. \\
+
+La unidad principal de control (\texttt{main\_fsm}) evalúa la entrada y enruta la palabra de afinación hacia el \textbf{Generador DDS}, el cual utiliza un acumulador de fase síncrono a 50~MHz para sintetizar la frecuencia exacta de la nota. Inmediatamente, el \textbf{Generador de forma de onda} moldea la salida para entregar un timbre cuadrado o triangular. \\
+
+Posteriormente, el bloque \textbf{Envolvente ADSR} aplica la modulación de amplitud temporal seleccionada por el usuario. La señal resultante pasa por el bloque de \textbf{Control de volumen} para recibir un escalado digital de amplitud y alimenta al modulador PWM de alta velocidad. Este bloque convierte la palabra de audio en un tren de pulsos digital a 50~MHz, el cual sale por los pines de la FPGA hacia la etapa externa de filtrado RC pasabajas, amplificador PAM8403 y la bocina de $8\,\Omega$. \\
+
+Cabe destacar que, desde esta etapa base, ya se encuentran completamente integrados el secuenciador de eventos en memoria BRAM y el generador del metrónomo. Las señales del metrónomo y de la nota activa se seleccionan y mezclan digitalmente antes de salir hacia el PWM. \\
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=1\linewidth]{Captura de pantalla 2026-11-18 144158.png}
+    \caption{Diagrama de Bloques General}
+    \label{fig:placeholder}
+\end{figure}
+
+\subsection{Diagrama de Bloques Avanzado (Fase Extendida)}
+En la fase extendida, la arquitectura base se amplía exclusivamente para incorporar las características de nivel, sin alterar la estructura fundamental:
+
+\begin{itemize}
+    \item \textbf{Polifonía de 3 voces:} Se instancian en paralelo tres ramas idénticas de DDS y ADSR. Las tres señales sintetizadas convergen en un bloque sumador aritmético digital con saturación antes de ingresar al control de volumen maestro.
+    \item \textbf{Efecto de Vibrato:} Se integra un módulo LFO (Oscilador de Baja Frecuencia) que modula periódicamente la palabra de frecuencia de los tres generadores DDS simultáneamente.
+\end{itemize}
+
+\section{Descomposición Modular para VHDL}
+
+A continuación, se define la estructura de cada módulo en VHDL, los cuales se dividen en dos etapas: Etapa de Control y Memoria y Etapa de Síntesis y Mezcla de Audio.
+
+\begin{table}[H]
+    \centering
+    \caption{Descomposición modular: Etapa de Control y Memoria.}
+    \vspace{0.2cm}
+    \begin{tabularx}{\textwidth}{>{\ttfamily}l >{\ttfamily}X >{\raggedright\arraybackslash}X >{\ttfamily}X}
+        \toprule
+        \normalfont\textbf{Módulo (.vhd)} & \normalfont\textbf{Entradas} & \normalfont\textbf{Función Principal} & \normalfont\textbf{Salidas} \\
+        \midrule
+        keypad\_scanner & clk, cols\_in & Escaneo de la matriz física de botones. & rows\_out, key\_raw \\
+        \addlinespace
+        debouncer & clk, key\_raw & Filtro digital contra rebotes mecánicos. & key\_code, key\_valid \\
+        \addlinespace
+        fsm\_main & clk, key\_code, key\_valid, full, end\_seq & Máquina de Moore. Control central de modos. & en\_rec, en\_play, sel\_mux, leds, sel\_wave, vol\_level, en\_metro, tempo, en\_cfg \\
+        \addlinespace
+        bram\_sequencer & clk, en\_rec, en\_play, key\_code & Memoria para guardar y leer 64 eventos. & seq\_code, full, end\_seq \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Descomposición modular: Etapa de Síntesis y Mezcla de Audio.}
+    \vspace{0.2cm}
+    \begin{tabularx}{\textwidth}{>{\ttfamily}l >{\ttfamily}X >{\raggedright\arraybackslash}X >{\ttfamily}X}
+        \toprule
+        \normalfont\textbf{Módulo (.vhd)} & \normalfont\textbf{Entradas} & \normalfont\textbf{Función Principal} & \normalfont\textbf{Salidas} \\
+        \midrule
+        dds\_generator & clk, active\_code* & Acumulador de fase (32 bits) para síntesis. & phase\_out \\
+        \addlinespace
+        wave\_selector & phase\_out, sel\_wave & Conmuta entre onda cuadrada o triangular. & wave\_out \\
+        \addlinespace
+        adsr\_envelope & clk, key\_valid, wave\_out, key\_code, en\_cfg & Aplica modulación de envolvente (4 etapas). & adsr\_audio \\
+        \addlinespace
+        volume\_control & adsr\_audio, vol\_level & Multiplicador para amplitud maestra. & base\_audio \\
+        \addlinespace
+        metronome & clk, en\_metro, tempo & Divisor rítmico de frecuencia. & metro\_tick \\
+        \addlinespace
+        audio\_mixer & base\_audio, metro\_tick & Mezcla las señales digitales de audio final.** & mix\_audio \\
+        \addlinespace
+        pwm\_dac & clk, mix\_audio & Modulador PWM para salida analógica. & pwm\_out \\
+        \bottomrule
+    \end{tabularx}
+    \vspace{0.1cm} \\
+    \footnotesize{* \texttt{active\_code} proviene del multiplexor (\texttt{sel\_mux}) que elige entre \texttt{key\_code} y \texttt{seq\_code}.}\\
+    \footnotesize{** En Fase Extendida, \texttt{audio\_mixer} sumará las 3 voces polifónicas.}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Módulos y Modificaciones para Fase Extendida.}
+    \vspace{0.2cm}
+    \begin{tabularx}{\textwidth}{>{\ttfamily}l >{\ttfamily}X >{\raggedright\arraybackslash}X >{\ttfamily}X}
+        \toprule
+        \normalfont\textbf{Módulo (.vhd)} & \normalfont\textbf{Entradas} & \normalfont\textbf{Función Principal} & \normalfont\textbf{Salidas} \\
+        \midrule
+        lfo\_vibrato & clk, en\_vibrato & Oscilador de baja frecuencia (LFO) para modular periódicamente la fase de los módulos DDS. & lfo\_mod\_out \\
+        \addlinespace
+        audio\_mixer* & base\_audio\_1, base\_audio\_2, base\_audio\_3, metro\_tick & Suma aritmética con saturación digital de las 3 voces polifónicas simultáneas más el clic rítmico del metrónomo. & mix\_audio \\
+        \bottomrule
+    \end{tabularx}
+    \vspace{0.1cm} \\
+    \footnotesize{* El módulo \texttt{audio\_mixer} se modifica respecto a su versión base para aceptar y mezclar las 3 voces polifónicas en lugar de una sola.}
+\end{table}
+
+\section{Implementación Física, Materiales y Acondicionamiento}
+
+\subsection{Esquema de Conexiones Físicas General}
+La conexión de los periféricos externos a los pines GPIO de la FPGA seguirá el siguiente flujo simplificado:
+\begin{itemize}
+    \item \textbf{Entradas (Control):}
+    \begin{itemize}
+        \item 2x Teclados Matriciales $4\times 4$ y 1x Teclado Matricial $4\times 1$ (interconectados como una matriz única de $4\times 9$), conectados a 4 pines de fila (salidas de la FPGA) y 9 pines de columna (entradas a la FPGA).   
+    \end{itemize}
+    \item \textbf{Salidas (Visualización e Interfaz):}
+    \begin{itemize}
+        \item 2x Displays de 7 Segmentos, conectados a 14 pines GPIO (7 por cada display), para mostrar el Modo de operación y la Nota activa.
+        \item 4x LEDs de estado, integrados en la tarjeta.
+    \end{itemize}
+    \item \textbf{Salida (Audio):}
+    \begin{itemize}
+        \item 1x Pin para \texttt{pwm\_out}, conectado a un filtro pasabajas RC, que ingresa al módulo amplificador PAM8403 y termina en la bocina magnética de 8$\Omega$.
+    \end{itemize}
+\end{itemize}
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{Captura de pantalla 2026-11-18 150449.png}
+    \caption{Esquema de Conexiones Físicas General.}
+    \label{fig:placeholder}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \caption{Lista de materiales y componentes de acondicionamiento físico.}
+    \vspace{0.2cm}
+    \begin{tabularx}{\textwidth}{l l X}
+        \toprule
+        \textbf{Categoría} & \textbf{Componente} & \textbf{Propósito} \\
+        \midrule
+        \textbf{FPGA} & Altera Cyclone IV (EP4CE6) & Cerebro digital del sistema (VHDL/FSM). \\
+        \textbf{Teclado} & 2x Matriciales (4x4) y 1x Matricial (1x4) & 32 botones para notas y comandos. \\
+        \textbf{Displays} & 2x Displays de 7 segmentos & Visualización intuitiva del Modo de operación y la Nota activa. \\
+        \textbf{Filtro RC} & $1\,\text{k}\Omega$ y $100\,\text{nF}$ & Filtro pasabajas para suavizar \texttt{pwm\_out}. \\
+        \textbf{Amplificador} & PAM8403 (3W) & Eleva la potencia de la señal analógica. \\
+        \textbf{Bocina} & $8\,\Omega$ (1W - 3W) & Transductor acústico final. \\
+        \textbf{Indicadores} & LEDs + Resistencias ($330\,\Omega$) & Retroalimentación visual de los modos (FSM). \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{image (6).png}
+    \caption{Tarjeta de desarrollo FPGA Altera Cyclone IV (EP4CE6E22C8N).}
+    \label{fig:mat_fpga}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{image (5).png}
+    \caption{Teclado matricial 4x4  para la interfaz musical.}
+    \label{fig:mat_teclado}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{Captura de pantalla 2026-11-18 145627.png}
+    \caption{Teclado matricial 1x4  para la interfaz musical.}
+    \label{fig:mat_teclado}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.30\textwidth]{Captura de pantalla 2026-11-18 145338.png}
+    \caption{Display 7 Segmentos.}
+    \label{fig:mat_teclado}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{Captura de pantalla 2026-11-18 154615.png}
+    \caption{Módulo amplificador de audio PAM8403.}
+    \label{fig:mat_amplificador}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{image (4).png}
+    \caption{Bocina magnética de $8\,\Omega$.}
+    \label{fig:mat_bocina}
+\end{figure}
+
+\section{Control de Versiones y Cronograma de Trabajo}
+\subsection{Control de Versiones}
+Para garantizar la trazabilidad del código y el resguardo seguro de los archivos de diseño, se ha creado un repositorio de control de versiones en GitHub. En este repositorio ya se encuentra alojado este primer avance documental, y servirá como bitácora de commits para evidenciar las contribuciones, el desarrollo modular del código VHDL y el historial del proyecto a lo largo de las próximas semanas. \\
+
+Para revisar los avances, el código fuente y el historial de \textit{commits}, puedes acceder al repositorio oficial del proyecto en el siguiente enlace:
+
+\vspace{0.3cm}
+\noindent\textbf{Repositorio en GitHub:} \url{https://github.com/Crobvv/Proyecto_final_VLSI.git}
+
+\section{Conclusiones}
+Este primer avance establece las bases arquitectónicas y la distribución modular para el sintetizador digital. La definición de la máquina de estados de Moore y la interconexión síncrona del flujo de audio garantizan un diseño estable y escalable. Esto permitirá implementar y validar exitosamente las especificaciones monofónicas base antes de integrar características avanzadas.
+
+\end{document}
+s
