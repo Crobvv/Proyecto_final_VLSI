@@ -168,8 +168,10 @@ Proyecto_final_VLSI/
 
 │   └── sintetizador_polifonico/    # Proyecto final con polifonía de 3 voces
 
-└── simulaciones/
+├── simulaciones/
 
     ├── proyecto_vwf/               # Proyecto de pruebas y archivos .vwf
     
     └── capturas/                   # Gráficas temporales obtenidas por cada módulo simulado
+
+└── video/                          # Video demstrativo y explicativo del proyecto final
