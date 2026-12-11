@@ -174,4 +174,4 @@ Proyecto_final_VLSI/
     
     └── capturas/                   # Gráficas temporales obtenidas por cada módulo simulado
 
-└── video/                          # Video demstrativo y explicativo del proyecto final
+└── video/                          # Video demostrativo y explicativo del proyecto final
